@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.5.7
+
+- The "Contribute to NetSpeedMonitor" donation window no longer pops up two minutes after NetSpeedMonitor starts
+- The PayPal logo that opened a donation page is gone from the Info window
+- Fixed Clear Database leaving Data Traffic empty with no Network Interface selected until Windows was restarted
+- Fixed Data Traffic and Connections showing old data when opened again after being closed with the Close button
+- Fixed cut off texts such as "What is a Tooltip?" showing only "What is a" and "Import Wizard" showing only "Import"
+- Fixed the NetSpeedMonitor windows using up a little more of the Windows drawing resources every time they were redrawn
+- The Info window now shows the installed version instead of 2.5.4.0
+
 ## 2.5.6
 
 - The installer no longer shows the Paypal donation page between Welcome and the End-User License Agreement

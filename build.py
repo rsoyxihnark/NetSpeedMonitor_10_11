@@ -1,4 +1,6 @@
 import datetime
+import hashlib
+import json
 import re
 import shutil
 import struct
@@ -13,8 +15,11 @@ import pefile
 ROOT = Path(__file__).resolve().parent
 TABLES = ROOT / "installer" / "tables"
 FILES = ROOT / "installer" / "files"
+PATCHES = ROOT / "installer" / "patches.json"
 DIST = ROOT / "dist"
 RT_VERSION = 16
+RT_DIALOG = 5
+PAYPAL = re.compile(rb"(?i)paypal|p\0a\0y\0p\0a\0l\0")
 
 
 def read_version():
@@ -147,6 +152,191 @@ def stamp(source, target, version):
     pe.close()
 
 
+def load_patches():
+    return json.loads(PATCHES.read_text(encoding="utf-8"))
+
+
+def resource_tree(pe):
+    tree = []
+    for kind in pe.DIRECTORY_ENTRY_RESOURCE.entries:
+        names = []
+        for name in kind.directory.entries:
+            langs = []
+            for lang in name.directory.entries:
+                if kind.name or name.name or lang.name:
+                    sys.exit("a resource carries a name this build cannot rewrite")
+                entry = lang.data.struct
+                langs.append([lang.id, pe.get_data(entry.OffsetToData, entry.Size), entry.CodePage])
+            names.append([name.id, langs])
+        tree.append([kind.id, names])
+    return tree
+
+
+def align8(n):
+    return (n + 7) & ~7
+
+
+def pack_resources(tree, rva, timestamp):
+    def header(count):
+        return struct.pack("<IIHHHH", 0, timestamp, 0, 0, 0, count)
+
+    name_dirs = [names for _, names in tree]
+    lang_dirs = [langs for names in name_dirs for _, langs in names]
+    offset = 16 + 8 * len(tree)
+    name_offsets = []
+    for names in name_dirs:
+        name_offsets.append(offset)
+        offset += 16 + 8 * len(names)
+    lang_offsets = []
+    for langs in lang_dirs:
+        lang_offsets.append(offset)
+        offset += 16 + 8 * len(langs)
+    leaves = [leaf for langs in lang_dirs for leaf in langs]
+    entries_at = offset
+    data_at = align8(entries_at + 16 * len(leaves))
+    out = bytearray(header(len(tree)))
+    for (kind, _), at in zip(tree, name_offsets):
+        out += struct.pack("<II", kind, 0x80000000 | at)
+    subdir = iter(lang_offsets)
+    for names in name_dirs:
+        out += header(len(names))
+        for name, _ in names:
+            out += struct.pack("<II", name, 0x80000000 | next(subdir))
+    leaf = 0
+    for langs in lang_dirs:
+        out += header(len(langs))
+        for lang, _, _ in langs:
+            out += struct.pack("<II", lang, entries_at + 16 * leaf)
+            leaf += 1
+    records = bytearray()
+    blobs = bytearray()
+    for _, data, codepage in leaves:
+        records += struct.pack("<IIII", rva + data_at + len(blobs), len(data), codepage, 0)
+        blobs += data + b"\0" * (align8(len(data)) - len(data))
+    out += records
+    out += b"\0" * (data_at - len(out))
+    return bytes(out + blobs)
+
+
+def skip_text(data, pos):
+    first = struct.unpack_from("<H", data, pos)[0]
+    if first == 0:
+        return pos + 2
+    if first == 0xFFFF:
+        return pos + 4
+    while data[pos:pos + 2] != b"\0\0":
+        pos += 2
+    return pos + 2
+
+
+def edit_dialog(data, drop, layout, where):
+    if struct.unpack_from("<HH", data) != (1, 0xFFFF):
+        sys.exit(f"dialog {where} is not a DIALOGEX this build can rewrite")
+    style = struct.unpack_from("<I", data, 12)[0]
+    count = struct.unpack_from("<H", data, 16)[0]
+    pos = 26
+    for _ in range(3):
+        pos = skip_text(data, pos)
+    if style & 0x40:
+        pos = skip_text(data, pos + 6)
+    head = bytearray(data[:pos])
+    items = []
+    for _ in range(count):
+        pos = align(pos)
+        start = pos
+        pos = skip_text(data, skip_text(data, pos + 24))
+        pos += 2 + struct.unpack_from("<H", data, pos)[0]
+        items.append(bytearray(data[start:pos]))
+    if pos != len(data):
+        sys.exit(f"dialog {where} has bytes after its last control")
+    ids = [struct.unpack_from("<I", item, 20)[0] & 0xFFFF for item in items]
+    for control in drop:
+        if control not in ids:
+            sys.exit(f"dialog {where} has no control {control}")
+    for control, rect in layout.items():
+        if ids.count(control) != 1:
+            sys.exit(f"dialog {where} has {ids.count(control)} controls {control}")
+        struct.pack_into("<hhhh", items[ids.index(control)], 12, *rect)
+    kept = [item for item, control in zip(items, ids) if control not in drop]
+    struct.pack_into("<H", head, 16, len(kept))
+    out = head
+    for item in kept:
+        out += b"\0" * (align(len(out)) - len(out))
+        out += item
+    return bytes(out)
+
+
+def rebuild_resources(data, rules):
+    pe = pefile.PE(data=bytes(data))
+    tree = resource_tree(pe)
+    remove = {tuple(pair) for pair in rules["remove"]}
+    found = set()
+    for kind in tree:
+        found |= {(kind[0], name) for name, _ in kind[1]}
+        kind[1] = [entry for entry in kind[1] if (kind[0], entry[0]) not in remove]
+    if remove - found:
+        sys.exit(f"resources {sorted(remove - found)} are missing")
+    tree = [kind for kind in tree if kind[1]]
+    drop = {}
+    for dialog, control in rules["remove_controls"]:
+        drop.setdefault(dialog, set()).add(control)
+    layout = {}
+    for dialog, lang, control, x, y, cx, cy in rules["layout"]:
+        layout.setdefault((dialog, lang), {})[control] = (x, y, cx, cy)
+    used = set()
+    for kind, names in tree:
+        if kind != RT_DIALOG:
+            continue
+        for name, langs in names:
+            for leaf in langs:
+                key = (name, leaf[0])
+                if name in drop or key in layout:
+                    leaf[1] = edit_dialog(leaf[1], drop.get(name, set()), layout.get(key, {}), f"{name}/{leaf[0]}")
+                    used.add(key)
+    if set(layout) - used:
+        sys.exit(f"dialogs {sorted(set(layout) - used)} are missing")
+    slot = pe.OPTIONAL_HEADER.DATA_DIRECTORY[pefile.DIRECTORY_ENTRY["IMAGE_DIRECTORY_ENTRY_RESOURCE"]]
+    section = [s for s in pe.sections if s.VirtualAddress == slot.VirtualAddress]
+    if len(section) != 1:
+        sys.exit("the resources do not start a section of their own")
+    section = section[0]
+    blob = pack_resources(tree, slot.VirtualAddress, pe.DIRECTORY_ENTRY_RESOURCE.struct.TimeDateStamp)
+    if len(blob) > section.SizeOfRawData:
+        sys.exit("the rewritten resources no longer fit their section")
+    start = section.PointerToRawData
+    data[start:start + section.SizeOfRawData] = blob + b"\0" * (section.SizeOfRawData - len(blob))
+    struct.pack_into("<I", data, slot.get_file_offset() + 4, len(blob))
+    pe.close()
+    return data
+
+
+def patch(source, spec, rules, version):
+    data = bytearray(source.read_bytes())
+    if hashlib.sha256(data).hexdigest() != spec["sha256"]:
+        sys.exit(f"{source} is not the file installer/patches.json was written for")
+    for offset, value in spec["bytes"]:
+        value = bytes.fromhex(value)
+        data[offset:offset + len(value)] = value
+    for offset, length, value in spec["fill"]:
+        data[offset:offset + length] = bytes.fromhex(value) * length
+    if "version_text" in spec:
+        old = spec["version_text"]
+        new = old.replace(old.split(" ")[0], version, 1)
+        hits = [m.start() for m in re.finditer(re.escape(old.encode("utf-16-le")), data)]
+        if len(hits) != 1 or hits[0] % 2:
+            sys.exit(f"{source} holds '{old}' {len(hits)} times")
+        end = hits[0]
+        while data[end:end + 2] != b"\0\0":
+            end += 2
+        text = data[hits[0]:end].decode("utf-16-le").replace(old, new, 1).encode("utf-16-le")
+        if len(text) > end - hits[0]:
+            sys.exit(f"{source} has no room for version {version} in '{old}'")
+        data[hits[0]:end] = text + b"\0" * (end - hits[0] - len(text))
+    if spec.get("resources"):
+        data = rebuild_resources(data, rules)
+    return bytes(data)
+
+
 def read_stamp(path):
     pe = pefile.PE(str(path))
     info = pe.VS_FIXEDFILEINFO[0]
@@ -179,14 +369,27 @@ def build(version):
         "@TIMESTAMP@": datetime.datetime.now(datetime.timezone.utc).strftime("%Y/%m/%d %H:%M:%S"),
     }
 
+    patches = load_patches()
     work = Path(tempfile.mkdtemp(prefix="nsm-build-"))
     try:
         cab = work / "cab"
         cab.mkdir()
+        patched = work / "patched"
+        patched.mkdir()
+        unused = set(patches["files"])
         for row in tables["File"].rows:
             target = cab / row[0]
-            stamp(FILES / row[1] / row[2].split("|")[-1], target, version)
+            name = row[2].split("|")[-1]
+            source = FILES / row[1] / name
+            spec = patches["files"].get(f"{row[1]}/{name}")
+            if spec:
+                unused.discard(f"{row[1]}/{name}")
+                (patched / row[0]).write_bytes(patch(source, spec, patches["resources"], version))
+                source = patched / row[0]
+            stamp(source, target, version)
             row[3] = str(target.stat().st_size)
+        if unused:
+            sys.exit(f"installer/patches.json names files the installer does not ship: {sorted(unused)}")
 
         out = work / "tables"
         out.mkdir()
@@ -231,6 +434,7 @@ def verify(msi, version):
     numbers = file_version(version)
     text = ", ".join(str(n) for n in numbers)
     problems = []
+    patches = load_patches()
     properties = {row[0]: row[1] for row in export(msi, "Property").rows}
     if properties.get("ProductVersion") != version:
         problems.append(f"ProductVersion is {properties.get('ProductVersion')}")
@@ -261,6 +465,21 @@ def verify(msi, version):
                     problems.append(f"{row[0]} carries {key} '{strings.get(key)}'")
             if not checksum_ok:
                 problems.append(f"{row[0]} has a wrong PE checksum")
+            data = path.read_bytes()
+            if PAYPAL.search(data):
+                problems.append(f"{row[0]} still carries a PayPal link")
+            spec = patches["files"].get(f"{row[1]}/{row[2].split('|')[-1]}")
+            if spec and "version_text" in spec:
+                shown = (version + spec["version_text"][spec["version_text"].index(" "):]).encode("utf-16-le")
+                if shown not in data:
+                    problems.append(f"{row[0]} does not show version {version} in its Info window")
+            if spec and spec.get("resources"):
+                pe = pefile.PE(str(path))
+                dialogs = [{name for name, _ in names} for kind, names in resource_tree(pe) if kind == RT_DIALOG]
+                pe.close()
+                for kind, name in patches["resources"]["remove"]:
+                    if kind == RT_DIALOG and any(name in found for found in dialogs):
+                        problems.append(f"{row[0]} still carries dialog {name}")
     finally:
         shutil.rmtree(work, ignore_errors=True)
     if problems:
