@@ -4,6 +4,9 @@ import subprocess
 import sys
 
 SUBJECT = re.compile(r"^\[(\d+\.\d+\.\d+|no release)\] \S")
+ATTRIBUTION = re.compile(r"^\s*(co-authored-by|claude-session)\s*:", re.I | re.M)
+DASHES = ("\u2013", "\u2014")
+LIMIT = 248
 
 
 def git(*args):
@@ -34,6 +37,16 @@ def tag_target(version):
     return result.stdout.strip() if result.returncode == 0 else None
 
 
+def wording(name, text):
+    problems = []
+    if any(dash in text for dash in DASHES):
+        problems.append(f"{name} holds an en or em dash")
+    for line in text.split("\n"):
+        if len(line.rstrip()) > LIMIT:
+            problems.append(f"{name} has a line of {len(line.rstrip())} characters, over {LIMIT}")
+    return problems
+
+
 def descends(after, before):
     return subprocess.run(["git", "merge-base", "--is-ancestor", before, after], capture_output=True).returncode == 0
 
@@ -48,7 +61,12 @@ def check(sha):
     changed = git("diff-tree", "--no-commit-id", "--name-only", "-r", "--root", sha).split()
     version = read(sha, "VERSION")
     before = read(parents[0], "VERSION") if parents else None
-    problems = []
+    message = git("log", "-1", "--format=%B", sha).replace("\r\n", "\n")
+    problems = wording("the commit message", message)
+    if ATTRIBUTION.search(message):
+        problems.append("the commit message carries an attribution line")
+    if "CHANGELOG.md" in changed:
+        problems += wording("CHANGELOG.md", read(sha, "CHANGELOG.md") or "")
     if match.group(1) == "no release":
         if before is not None and version != before:
             problems.append("a [no release] commit changes VERSION")
@@ -64,6 +82,8 @@ def check(sha):
         problems.append(f"CHANGELOG.md does not open with a section for {wanted}")
     elif found[0][1] != bullets(body) or not found[0][1]:
         problems.append(f"the commit body and the {wanted} section of CHANGELOG.md say different things")
+    if [line.rstrip() for line in body.split("\n") if line.strip()] != bullets(body):
+        problems.append("the commit body holds lines that are not changelog entries")
     if any(name.lower() == "unreleased" for name, _ in found):
         problems.append("CHANGELOG.md still has an Unreleased section")
     target = tag_target(wanted)
