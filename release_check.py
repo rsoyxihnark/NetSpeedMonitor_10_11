@@ -34,6 +34,10 @@ def tag_target(version):
     return result.stdout.strip() if result.returncode == 0 else None
 
 
+def descends(after, before):
+    return subprocess.run(["git", "merge-base", "--is-ancestor", before, after], capture_output=True).returncode == 0
+
+
 def check(sha):
     subject = git("log", "-1", "--format=%s", sha).strip()
     body = git("log", "-1", "--format=%b", sha).replace("\r\n", "\n")
@@ -71,6 +75,9 @@ def check(sha):
 def main():
     before, after = sys.argv[1], git("rev-parse", sys.argv[2]).strip()
     if not before or set(before) == {"0"}:
+        shas = [after]
+    elif not descends(after, before):
+        print(f"{before[:7]} is not part of the pushed history, checking {after[:7]} alone")
         shas = [after]
     else:
         shas = git("rev-list", "--reverse", f"{before}..{after}").split()
