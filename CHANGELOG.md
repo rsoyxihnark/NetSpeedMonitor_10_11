@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.5.8
+
+- NetSpeedMonitor no longer checks the internet for updates by itself
+- Check for Updates is gone from the menu
+- Automatically check for Updates and Check now are gone from the Configuration window
+- The Feedback e-mail address is gone from the Info window
+
 ## 2.5.7
 
 - The "Contribute to NetSpeedMonitor" donation window no longer pops up two minutes after NetSpeedMonitor starts

@@ -19,7 +19,11 @@ PATCHES = ROOT / "installer" / "patches.json"
 DIST = ROOT / "dist"
 RT_VERSION = 16
 RT_DIALOG = 5
+RT_MENU = 4
+RT_STRING = 6
 PAYPAL = re.compile(rb"(?i)paypal|p\0a\0y\0p\0a\0l\0")
+EMAIL = re.compile(rb"[A-Za-z0-9._%+-]{2,}@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}")
+EMAIL_WIDE = re.compile(rb"(?:[A-Za-z0-9._%+-]\0){2,}@\0(?:[A-Za-z0-9-]\0)+(?:\.\0(?:[A-Za-z0-9-]\0)+)*\.\0(?:[A-Za-z]\0){2,}")
 
 
 def read_version():
@@ -266,6 +270,66 @@ def edit_dialog(data, drop, layout, where):
     return bytes(out)
 
 
+def edit_menu(data, drop, where):
+    if struct.unpack_from("<HH", data) != (0, 0):
+        sys.exit(f"menu {where} is not a MENU this build can rewrite")
+
+    def read(pos):
+        items = []
+        while True:
+            flags = struct.unpack_from("<H", data, pos)[0]
+            if flags & 0x10:
+                end = skip_text(data, pos + 2)
+                raw = bytearray(data[pos:end])
+                children, pos = read(end)
+                items.append([None, raw, children])
+            else:
+                end = skip_text(data, pos + 4)
+                items.append([struct.unpack_from("<H", data, pos + 2)[0], bytearray(data[pos:end]), None])
+                pos = end
+            if flags & 0x80:
+                return items, pos
+
+    def write(items):
+        kept = [item for item in items if item[0] not in drop]
+        out = bytearray()
+        for n, (_, raw, children) in enumerate(kept):
+            flags = struct.unpack_from("<H", raw)[0] & ~0x80
+            struct.pack_into("<H", raw, 0, flags | (0x80 if n == len(kept) - 1 else 0))
+            out += raw
+            if children is not None:
+                out += write(children)
+        return out
+
+    def ids(items):
+        found = []
+        for control, _, children in items:
+            found += [control] if children is None else ids(children)
+        return found
+
+    items, end = read(4)
+    if end != len(data):
+        sys.exit(f"menu {where} has bytes after its last item")
+    for control in drop:
+        if ids(items).count(control) != 1:
+            sys.exit(f"menu {where} has {ids(items).count(control)} items {control}")
+    return bytes(data[:4] + write(items))
+
+
+def edit_strings(data, block, drop, where):
+    texts = []
+    pos = 0
+    for _ in range(16):
+        length = struct.unpack_from("<H", data, pos)[0]
+        texts.append(data[pos + 2:pos + 2 + 2 * length])
+        pos += 2 + 2 * length
+    for string in drop:
+        if not texts[string - (block - 1) * 16]:
+            sys.exit(f"string table {where} has no string {string}")
+        texts[string - (block - 1) * 16] = b""
+    return b"".join(struct.pack("<H", len(text) // 2) + text for text in texts)
+
+
 def rebuild_resources(data, rules):
     pe = pefile.PE(data=bytes(data))
     tree = resource_tree(pe)
@@ -295,6 +359,27 @@ def rebuild_resources(data, rules):
                     used.add(key)
     if set(layout) - used:
         sys.exit(f"dialogs {sorted(set(layout) - used)} are missing")
+    menus = {}
+    for menu, control in rules["remove_menu_items"]:
+        menus.setdefault(menu, set()).add(control)
+    blocks = {}
+    for string in rules["remove_strings"]:
+        blocks.setdefault(string // 16 + 1, set()).add(string)
+    edited = set()
+    for kind, names in tree:
+        for name, langs in names:
+            for leaf in langs:
+                if kind == RT_MENU and name in menus:
+                    leaf[1] = edit_menu(leaf[1], menus[name], f"{name}/{leaf[0]}")
+                    edited.add((kind, name))
+                if kind == RT_STRING and name in blocks:
+                    leaf[1] = edit_strings(leaf[1], name, blocks[name], f"{name}/{leaf[0]}")
+                    edited.add((kind, name))
+            langs[:] = [leaf for leaf in langs if not (kind == RT_STRING and leaf[1] == bytes(32))]
+        names[:] = [entry for entry in names if entry[1]]
+    wanted = {(RT_MENU, name) for name in menus} | {(RT_STRING, name) for name in blocks}
+    if wanted - edited:
+        sys.exit(f"resources {sorted(wanted - edited)} are missing")
     slot = pe.OPTIONAL_HEADER.DATA_DIRECTORY[pefile.DIRECTORY_ENTRY["IMAGE_DIRECTORY_ENTRY_RESOURCE"]]
     section = [s for s in pe.sections if s.VirtualAddress == slot.VirtualAddress]
     if len(section) != 1:
@@ -468,6 +553,8 @@ def verify(msi, version):
             data = path.read_bytes()
             if PAYPAL.search(data):
                 problems.append(f"{row[0]} still carries a PayPal link")
+            if EMAIL.search(data) or EMAIL_WIDE.search(data):
+                problems.append(f"{row[0]} still carries an e-mail address")
             spec = patches["files"].get(f"{row[1]}/{row[2].split('|')[-1]}")
             if spec and "version_text" in spec:
                 shown = (version + spec["version_text"][spec["version_text"].index(" "):]).encode("utf-16-le")
