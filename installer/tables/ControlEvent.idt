@@ -5,10 +5,6 @@ FatalError	Finish	EndDialog	Exit	1	1
 UserExit	Finish	EndDialog	Exit	1	1
 ExitDialog	Finish	EndDialog	Return	1	999
 ExitDialog	Finish	DoAction	LaunchToolbar	VersionNT >= 500	1
-PaypalDlg	PaypalButton	DoAction	LaunchPaypal	1	1
-PaypalDlg	Next	NewDialog	LicenseAgreementDlg	1	1
-PaypalDlg	Back	NewDialog	WelcomeDlg	1	1
-PaypalDlg	Cancel	SpawnDialog	CancelDlg	1	1
 ErrorDlg	N	EndDialog	ErrorNo	1	1
 ErrorDlg	Y	EndDialog	ErrorYes	1	1
 ErrorDlg	A	EndDialog	ErrorAbort	1	1
@@ -44,11 +40,11 @@ OutOfRbDiskDlg	No	EndDialog	Return	1	1
 OutOfRbDiskDlg	Yes	EndDialog	Return	1	2
 OutOfRbDiskDlg	Yes	EnableRollback	False	1	1
 OutOfDiskDlg	OK	EndDialog	Return	1	1
-WelcomeDlg	Next	NewDialog	PaypalDlg	1	1
+WelcomeDlg	Next	NewDialog	LicenseAgreementDlg	1	1
 WelcomeDlg	Cancel	SpawnDialog	CancelDlg	1	1
 LicenseAgreementDlg	Next	NewDialog	CustomizeDlg	LicenseAccepted = "1"	1
 LicenseAgreementDlg	Next	SpawnWaitDialog	WaitForCostingDlg	CostingComplete = 1	1
-LicenseAgreementDlg	Back	NewDialog	PaypalDlg	1	1
+LicenseAgreementDlg	Back	NewDialog	WelcomeDlg	1	1
 LicenseAgreementDlg	Cancel	SpawnDialog	CancelDlg	1	1
 LicenseAgreementDlg	Print	DoAction	WixUIPrintEula	1	1
 CustomizeDlg	Next	NewDialog	VerifyReadyDlg	1	1

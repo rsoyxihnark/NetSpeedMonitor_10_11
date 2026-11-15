@@ -24,20 +24,6 @@ ExitDialog	Cancel	PushButton	304	243	56	17	1		Cancel	Bitmap
 ExitDialog	Finish	PushButton	236	243	56	17	3		&Finish	Cancel	
 ExitDialog	OptionalCheckBox	CheckBox	135	190	220	40	2	WIXUI_EXITDIALOGOPTIONALCHECKBOX	[WIXUI_EXITDIALOGOPTIONALCHECKBOXTEXT]	Finish	
 ExitDialog	OptionalText	Text	135	110	220	80	196610		[WIXUI_EXITDIALOGOPTIONALTEXT]		
-PaypalDlg	Description	Text	25	23	280	15	196611		Donate		
-PaypalDlg	Title	Text	15	6	200	15	196611		{\WixUI_Font_Title}Paypal		
-PaypalDlg	BannerBitmap	Bitmap	0	0	370	44	1		WixUI_Bmp_Banner	PaypalBitmap	
-PaypalDlg	PaypalBitmap	Bitmap	25	70	90	22	1048577		BitmapPaypal	PaypalButton	
-PaypalDlg	BannerLine	Line	0	44	370	0	1				
-PaypalDlg	BottomLine	Line	0	234	370	0	1				
-PaypalDlg	PaypalButton	PushButton	140	150	100	17	3		{\WixUI_Font_Title}Donate now	Next	
-PaypalDlg	PaypalInfo	Text	140	60	200	80	65539		NetSpeedMonitor is Donationware and can be downloaded and used free of charge.
-
-The program has been developed in my free time. You can support the NetSpeedMonitor Project and the future development of NetSpeedMonitor if you make a donation with Paypal.		
-PaypalDlg	Next	PushButton	236	243	56	17	3		&Next	Back	
-PaypalDlg	PaypalThankYou	Text	140	180	100	15	65539		Thank you!		
-PaypalDlg	Back	PushButton	180	243	56	17	3		&Back	Cancel	
-PaypalDlg	Cancel	PushButton	304	243	56	17	3		Cancel	BannerBitmap	
 ErrorDlg	N	PushButton	100	80	56	17	3		&No		
 ErrorDlg	Y	PushButton	100	80	56	17	3		&Yes		
 ErrorDlg	ErrorText	Text	48	15	205	60	3		Information text		

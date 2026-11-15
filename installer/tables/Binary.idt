@@ -1,8 +1,6 @@
 Name	Data
 s72	v0
 Binary	Name
-BitmapPaypal	BitmapPaypal.bmp
-WixCA	WixCA.dll
 WixUI_Bmp_Banner	WixUI_Bmp_Banner.bmp
 WixUI_Bmp_Dialog	WixUI_Bmp_Dialog.bmp
 WixUI_Ico_Exclam	WixUI_Ico_Exclam.ico

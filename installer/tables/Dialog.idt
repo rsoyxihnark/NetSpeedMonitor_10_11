@@ -4,7 +4,6 @@ Dialog	Dialog
 FatalError	50	50	370	270	7	[ProductName] Setup	Finish	Finish	Finish
 UserExit	50	50	370	270	7	[ProductName] Setup	Finish	Finish	Finish
 ExitDialog	50	50	370	270	7	[ProductName] Setup	Finish	Finish	Finish
-PaypalDlg	50	50	370	270	39	Paypal	BannerBitmap	Next	Cancel
 ErrorDlg	50	50	270	105	65543	[ProductName] Setup	ErrorText		
 FilesInUse	50	50	370	270	23	[ProductName] Setup	Retry	Retry	Retry
 MsiRMFilesInUse	50	50	370	270	23	[ProductName] Setup	OK	OK	Cancel

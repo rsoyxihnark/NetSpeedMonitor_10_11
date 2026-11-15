@@ -13,7 +13,6 @@ ARPPRODUCTICON	MyIcon
 ARPURLINFOABOUT	http://www.floriangilles.com
 ARPURLUPDATEINFO	http://www.floriangilles.com
 WIXUI_INSTALLDIR	PRODUCTDIR
-WixShellExecTarget	http://www.floriangilles.com/software/donate/
 DefaultUIFont	WixUI_Font_Normal
 WixUI_Mode	FeatureTree
 ErrorDialog	ErrorDlg
