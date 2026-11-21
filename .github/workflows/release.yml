@@ -30,7 +30,9 @@ jobs:
 
       - name: Build
         id: build
-        run: echo "msi=$(.venv/bin/python build.py)" >> "$GITHUB_OUTPUT"
+        run: |
+          msi=$(.venv/bin/python build.py)
+          echo "msi=$msi" >> "$GITHUB_OUTPUT"
 
       - name: Publish
         if: steps.check.outputs.version != ''
