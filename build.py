@@ -24,6 +24,7 @@ RT_STRING = 6
 PAYPAL = re.compile(rb"(?i)paypal|p\0a\0y\0p\0a\0l\0")
 EMAIL = re.compile(rb"[A-Za-z0-9._%+-]{2,}@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}")
 EMAIL_WIDE = re.compile(rb"(?:[A-Za-z0-9._%+-]\0){2,}@\0(?:[A-Za-z0-9-]\0)+(?:\.\0(?:[A-Za-z0-9-]\0)+)*\.\0(?:[A-Za-z]\0){2,}")
+SWITCH = re.compile(rb"\x8b[\x84\x8c\x94\x9c\xa4\xac\xb4\xbc][\x80-\xbf](....)", re.S)
 
 
 def read_version():
@@ -435,6 +436,27 @@ def read_stamp(path):
     return numbers, strings, checksum_ok
 
 
+def filled_switch_cases(data, fills):
+    pe = pefile.PE(data=data)
+    code = next(s for s in pe.sections if s.Characteristics & 0x20)
+    funcs = [(e.struct.BeginAddress, e.struct.EndAddress) for e in pe.DIRECTORY_ENTRY_EXCEPTION]
+    filled = [(pe.get_rva_from_offset(o), pe.get_rva_from_offset(o) + n) for o, n, v in fills if v == "cc"]
+    found = []
+    for match in SWITCH.finditer(data, code.PointerToRawData, code.PointerToRawData + code.Misc_VirtualSize):
+        at = pe.get_rva_from_offset(match.start())
+        table = struct.unpack("<I", match.group(1))[0]
+        if not code.VirtualAddress <= table < code.VirtualAddress + code.Misc_VirtualSize or any(a <= at < b for a, b in filled):
+            continue
+        begin, end = next(((b, e) for b, e in funcs if b <= at < e), (0, 0))
+        pos = pe.get_offset_from_rva(table)
+        while begin <= (target := struct.unpack_from("<I", data, pos)[0]) < end:
+            if any(a <= target < b for a, b in filled):
+                found.append(target)
+            pos += 4
+    pe.close()
+    return found
+
+
 def run(*args, cwd=None):
     result = subprocess.run(args, cwd=cwd, capture_output=True)
     if result.returncode != 0:
@@ -560,6 +582,8 @@ def verify(msi, version):
                 shown = (version + spec["version_text"][spec["version_text"].index(" "):]).encode("utf-16-le")
                 if shown not in data:
                     problems.append(f"{row[0]} does not show version {version} in its Info window")
+            if spec and filled_switch_cases(data, spec["fill"]):
+                problems.append(f"{row[0]} has switch cases that jump into code its patch filled with int3")
             if spec and spec.get("resources"):
                 pe = pefile.PE(str(path))
                 dialogs = [{name for name, _ in names} for kind, names in resource_tree(pe) if kind == RT_DIALOG]

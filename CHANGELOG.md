@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.5.9
+
+- Fixed NetSpeedMonitor crashing when Close was clicked in the toolbar's right click menu
+- Fixed a double click on the toolbar crashing NetSpeedMonitor when Double Click was set to an action such as Open Data Traffic Dialog
+
 ## 2.5.8
 
 - NetSpeedMonitor no longer checks the internet for updates by itself
