@@ -234,7 +234,7 @@ def skip_text(data, pos):
     return pos + 2
 
 
-def edit_dialog(data, drop, layout, where):
+def edit_dialog(data, drop, layout, texts, where):
     if struct.unpack_from("<HH", data) != (1, 0xFFFF):
         sys.exit(f"dialog {where} is not a DIALOGEX this build can rewrite")
     style = struct.unpack_from("<I", data, 12)[0]
@@ -262,7 +262,15 @@ def edit_dialog(data, drop, layout, where):
         if ids.count(control) != 1:
             sys.exit(f"dialog {where} has {ids.count(control)} controls {control}")
         struct.pack_into("<hhhh", items[ids.index(control)], 12, *rect)
-    kept = [item for item, control in zip(items, ids) if control not in drop]
+    for control, text in texts.items():
+        if ids.count(control) != 1:
+            sys.exit(f"dialog {where} has {ids.count(control)} controls {control}")
+        item = items[ids.index(control)]
+        start = skip_text(item, 24)
+        if struct.unpack_from("<H", item, start)[0] in (0, 0xFFFF):
+            sys.exit(f"dialog {where} control {control} has no text this build can rewrite")
+        item[start:skip_text(item, start)] = text.encode("utf-16-le") + b"\0\0"
+    kept =[item for item, control in zip(items, ids) if control not in drop]
     struct.pack_into("<H", head, 16, len(kept))
     out = head
     for item in kept:
@@ -317,7 +325,7 @@ def edit_menu(data, drop, where):
     return bytes(data[:4] + write(items))
 
 
-def edit_strings(data, block, drop, where):
+def edit_strings(data, block, drop, fixes, where):
     texts = []
     pos = 0
     for _ in range(16):
@@ -328,6 +336,11 @@ def edit_strings(data, block, drop, where):
         if not texts[string - (block - 1) * 16]:
             sys.exit(f"string table {where} has no string {string}")
         texts[string - (block - 1) * 16] = b""
+    for string, old, new in fixes:
+        text = texts[string - (block - 1) * 16].decode("utf-16-le")
+        if text.count(old) != 1:
+            sys.exit(f"string {string} in string table {where} holds '{old}' {text.count(old)} times")
+        texts[string - (block - 1) * 16] = text.replace(old, new).encode("utf-16-le")
     return b"".join(struct.pack("<H", len(text) // 2) + text for text in texts)
 
 
@@ -348,6 +361,9 @@ def rebuild_resources(data, rules):
     layout = {}
     for dialog, lang, control, x, y, cx, cy in rules["layout"]:
         layout.setdefault((dialog, lang), {})[control] = (x, y, cx, cy)
+    texts = {}
+    for dialog, lang, control, text in rules["dialog_texts"]:
+        texts.setdefault((dialog, lang), {})[control] = text
     used = set()
     for kind, names in tree:
         if kind != RT_DIALOG:
@@ -355,32 +371,39 @@ def rebuild_resources(data, rules):
         for name, langs in names:
             for leaf in langs:
                 key = (name, leaf[0])
-                if name in drop or key in layout:
-                    leaf[1] = edit_dialog(leaf[1], drop.get(name, set()), layout.get(key, {}), f"{name}/{leaf[0]}")
+                if name in drop or key in layout or key in texts:
+                    leaf[1] = edit_dialog(leaf[1], drop.get(name, set()), layout.get(key, {}), texts.get(key, {}), f"{name}/{leaf[0]}")
                     used.add(key)
-    if set(layout) - used:
-        sys.exit(f"dialogs {sorted(set(layout) - used)} are missing")
+    if (set(layout) | set(texts)) - used:
+        sys.exit(f"dialogs {sorted((set(layout) | set(texts)) - used)} are missing")
     menus = {}
     for menu, control in rules["remove_menu_items"]:
         menus.setdefault(menu, set()).add(control)
     blocks = {}
     for string in rules["remove_strings"]:
         blocks.setdefault(string // 16 + 1, set()).add(string)
+    fixes = {}
+    for lang, string, old, new in rules["string_fixes"]:
+        fixes.setdefault((string // 16 + 1, lang), []).append((string, old, new))
     edited = set()
+    fixed = set()
     for kind, names in tree:
         for name, langs in names:
             for leaf in langs:
                 if kind == RT_MENU and name in menus:
                     leaf[1] = edit_menu(leaf[1], menus[name], f"{name}/{leaf[0]}")
                     edited.add((kind, name))
-                if kind == RT_STRING and name in blocks:
-                    leaf[1] = edit_strings(leaf[1], name, blocks[name], f"{name}/{leaf[0]}")
+                if kind == RT_STRING and (name in blocks or (name, leaf[0]) in fixes):
+                    leaf[1] = edit_strings(leaf[1], name, blocks.get(name, set()), fixes.get((name, leaf[0]), []), f"{name}/{leaf[0]}")
                     edited.add((kind, name))
+                    fixed.add((name, leaf[0]))
             langs[:] = [leaf for leaf in langs if not (kind == RT_STRING and leaf[1] == bytes(32))]
         names[:] = [entry for entry in names if entry[1]]
     wanted = {(RT_MENU, name) for name in menus} | {(RT_STRING, name) for name in blocks}
     if wanted - edited:
         sys.exit(f"resources {sorted(wanted - edited)} are missing")
+    if set(fixes) - fixed:
+        sys.exit(f"string tables {sorted(set(fixes) - fixed)} are missing")
     slot = pe.OPTIONAL_HEADER.DATA_DIRECTORY[pefile.DIRECTORY_ENTRY["IMAGE_DIRECTORY_ENTRY_RESOURCE"]]
     section = [s for s in pe.sections if s.VirtualAddress == slot.VirtualAddress]
     if len(section) != 1:

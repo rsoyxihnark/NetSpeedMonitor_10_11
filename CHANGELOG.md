@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.6.0
+
+- The toolbar now shows ↑ and ↓ in front of the upload and download speeds instead of U: and D:
+- Fixed the toolbar text starting out white and unreadable on a light Windows 10 or 11 taskbar
+- Fixed the misspelled "Glowsize", "Change Lineorder" and "Change Alignement" in the Layout tab of the English Configuration window
+- Fixed misspelled words in the English messages shown after a Configuration Reset
+- Fixed misspelled words in the English Additional Information message of the Database tab
+
 ## 2.5.9
 
 - Fixed NetSpeedMonitor crashing when Close was clicked in the toolbar's right click menu
