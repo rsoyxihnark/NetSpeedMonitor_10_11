@@ -1,0 +1,7 @@
+LIBRARY nsm.dll
+EXPORTS
+    DllCanUnloadNow PRIVATE
+    DllGetClassObject PRIVATE
+    DllRegisterServer PRIVATE
+    DllSetToolbarStatus
+    DllUnregisterServer PRIVATE

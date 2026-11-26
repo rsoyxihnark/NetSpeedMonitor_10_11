@@ -17,6 +17,10 @@ TABLES = ROOT / "installer" / "tables"
 FILES = ROOT / "installer" / "files"
 PATCHES = ROOT / "installer" / "patches.json"
 DIST = ROOT / "dist"
+SRC = ROOT / "src"
+CORE = "Core601"
+MINGW = "x86_64-w64-mingw32-"
+LIBS = ["ole32", "oleaut32", "uuid", "uxtheme", "comctl32", "comdlg32", "iphlpapi", "shlwapi", "shell32", "gdi32", "user32", "advapi32"]
 RT_VERSION = 16
 RT_DIALOG = 5
 RT_MENU = 4
@@ -487,7 +491,27 @@ def run(*args, cwd=None):
     return result.stdout
 
 
-def build(version):
+def compile_core(version, out):
+    numbers = file_version(version)
+    work = Path(tempfile.mkdtemp(prefix="nsm-core-"))
+    try:
+        (work / "version.h").write_text(
+            f"#define NSM_FILEVERSION {','.join(map(str, numbers))}\n"
+            f"#define NSM_FILEVERSION_TEXT \"{', '.join(map(str, numbers))}\"\n"
+            f"#define NSM_VERSION_TEXT L\"{version}\"\n", encoding="ascii")
+        flags = ["-std=c++17", "-O2", "-Wall", "-Wextra", "-Werror", "-DUNICODE", "-D_UNICODE", "-DWINVER=0x0601", "-D_WIN32_WINNT=0x0601", "-fno-exceptions", "-fno-rtti", "-I", str(work)]
+        objects = []
+        for source in sorted(SRC.glob("*.cpp")):
+            objects.append(str(work / (source.stem + ".o")))
+            run(MINGW + "g++", "-c", *flags, "-o", objects[-1], str(source))
+        resources = str(work / "resources.o")
+        run(MINGW + "windres", "-c", "65001", "-I", str(work), "-I", str(SRC / "res"), "-O", "coff", "-o", resources, str(SRC / "res" / "nsm.rc"))
+        run(MINGW + "g++", "-shared", "-s", "-static", "-static-libgcc", "-static-libstdc++", "-o", str(out), *objects, resources, str(SRC / "nsm.def"), *[f"-l{lib}" for lib in LIBS])
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+
+def build(version, core=None):
     tables = {path.stem: Table.load(path) for path in sorted(TABLES.glob("*.idt"))}
     properties = {row[0]: row[1] for row in tables["Property"].rows}
     numbers = file_version(version)
@@ -512,6 +536,9 @@ def build(version):
             name = row[2].split("|")[-1]
             source = FILES / row[1] / name
             spec = patches["files"].get(f"{row[1]}/{name}")
+            if core and row[1] == CORE and name == "nsm.dll":
+                unused.discard(f"{row[1]}/{name}")
+                source, spec = core, None
             if spec:
                 unused.discard(f"{row[1]}/{name}")
                 (patched / row[0]).write_bytes(patch(source, spec, patches["resources"], version))
@@ -541,7 +568,7 @@ def build(version):
         run("gcab", "-c", "-z", "-n", str(work / cabinet), *order, cwd=cab)
 
         DIST.mkdir(exist_ok=True)
-        msi = DIST / ("netspeedmonitor_%s_x64_setup.msi" % version.replace(".", "_"))
+        msi = DIST / ("netspeedmonitor_%s_x64_%s.msi" % (version.replace(".", "_"), "preview" if core else "setup"))
         if msi.exists():
             msi.unlink()
         imports = []
@@ -560,7 +587,7 @@ def export(msi, table):
     return Table(run("msiinfo", "export", str(msi), table).decode("cp1252"), table)
 
 
-def verify(msi, version):
+def verify(msi, version, preview=False):
     numbers = file_version(version)
     text = ", ".join(str(n) for n in numbers)
     problems = []
@@ -601,6 +628,8 @@ def verify(msi, version):
             if EMAIL.search(data) or EMAIL_WIDE.search(data):
                 problems.append(f"{row[0]} still carries an e-mail address")
             spec = patches["files"].get(f"{row[1]}/{row[2].split('|')[-1]}")
+            if preview and row[1] == CORE and row[2].split("|")[-1] == "nsm.dll":
+                spec = None
             if spec and "version_text" in spec:
                 shown = (version + spec["version_text"][spec["version_text"].index(" "):]).encode("utf-16-le")
                 if shown not in data:
@@ -622,8 +651,15 @@ def verify(msi, version):
 
 def main():
     version = read_version()
-    msi = build(version)
-    verify(msi, version)
+    if "--preview" in sys.argv[1:]:
+        DIST.mkdir(exist_ok=True)
+        core = DIST / "nsm.dll"
+        compile_core(version, core)
+        msi = build(version, core)
+        verify(msi, version, preview=True)
+    else:
+        msi = build(version)
+        verify(msi, version)
     print(msi.relative_to(ROOT).as_posix())
 
 

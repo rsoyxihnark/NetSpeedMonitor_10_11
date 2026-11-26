@@ -1,0 +1,321 @@
+#pragma code_page(65001)
+LANGUAGE 0x0a, 0x03
+
+2000 DIALOGEX 0, 0, 208, 159
+STYLE 0x80c800c8
+FONT 8, "MS Shell Dlg", 400, 0, 0x1
+BEGIN
+    CONTROL "NetSpeedMonitor", 4001, "Static", 0x50020000, 66, 12, 126, 8, 0x0
+    CONTROL "Version", 4002, "Static", 0x50020000, 66, 24, 126, 8, 0x0
+    CONTROL "Copyright (c) 2006-2010 Florian Gilles", 4003, "Static", 0x50020000, 66, 48, 126, 8, 0x0
+    CONTROL "Todos los derechos reservados.", 4004, "Static", 0x50020000, 66, 60, 111, 8, 0x0
+    CONTROL "Build", 4005, "Static", 0x50020000, 66, 72, 126, 8, 0x0
+    CONTROL "Documentación en línea", 4006, "Static", 0x50020000, 66, 84, 86, 8, 0x0
+    CONTROL "Sitio Web:", 4007, "Static", 0x50020000, 12, 102, 37, 8, 0x0
+    CONTROL "www.FlorianGilles.com/software", 4008, "Static", 0x50020000, 66, 102, 126, 8, 0x0
+    CONTROL "OK", 4013, "Button", 0x50010001, 150, 138, 50, 14, 0x0
+    CONTROL "", 4000, "Static", 0x50000003, 18, 8, 20, 20, 0x0
+    CONTROL "Release Notes", 4012, "Button", 0x50010000, 84, 138, 62, 14, 0x0
+END
+
+2001 DIALOGEX 0, 0, 210, 154
+STYLE 0x48c00048
+FONT 8, "MS Shell Dlg", 400, 0, 0x0
+BEGIN
+    CONTROL "Interfaz de Red", 4100, "Button", 0x50000007, 6, 6, 198, 66, 0x0
+    CONTROL "", 4101, "ComboBox", 0x50210003, 12, 18, 132, 126, 0x0
+    CONTROL "<", 4102, "Button", 0x50010000, 150, 17, 12, 14, 0x0
+    CONTROL ">", 4103, "Button", 0x50010000, 162, 17, 12, 14, 0x0
+    CONTROL "", 4104, "Button", 0x50010040, 177, 17, 21, 14, 0x0
+    CONTROL "Bitrate:", 4105, "Static", 0x50020000, 12, 37, 25, 8, 0x0
+    CONTROL "", 4106, "ComboBox", 0x50210003, 60, 36, 36, 30, 0x0
+    CONTROL "Precisión:", 4107, "Static", 0x50020000, 12, 55, 32, 8, 0x0
+    CONTROL "", 4108, "ComboBox", 0x50210003, 60, 54, 36, 30, 0x0
+    CONTROL "Activar Monitoreo", 4109, "Button", 0x50010003, 114, 36, 73, 10, 0x0
+    CONTROL "Configuración de aplicaciones", 4110, "Button", 0x50000007, 6, 78, 198, 48, 0x0
+    CONTROL "Idioma:", 4111, "Static", 0x50020000, 12, 91, 28, 8, 0x0
+    CONTROL "", 4112, "ComboBox", 0x50210003, 60, 90, 114, 30, 0x0
+    CONTROL "", 4113, "Button", 0x50010040, 177, 89, 21, 14, 0x0
+    CONTROL "Doble Click:", 4114, "Static", 0x50020000, 12, 109, 42, 8, 0x0
+    CONTROL "", 4115, "ComboBox", 0x50210003, 60, 108, 138, 30, 0x0
+END
+
+2002 DIALOGEX 0, 0, 210, 154
+STYLE 0x48c00048
+FONT 8, "MS Shell Dlg", 400, 0, 0x0
+BEGIN
+    CONTROL "Fuente", 4200, "Button", 0x50000007, 6, 6, 198, 48, 0x0
+    CONTROL "", 4201, "ComboBox", 0x50210103, 12, 18, 72, 30, 0x0
+    CONTROL "", 4202, "ComboBox", 0x50210003, 90, 18, 30, 30, 0x0
+    CONTROL "", 4203, "ComboBox", 0x50210003, 126, 18, 48, 30, 0x0
+    CONTROL "", 4204, "Static", 0x5000010d, 180, 18, 15, 13, 0x0
+    CONTROL "Glowsize:", 4205, "Static", 0x50020000, 12, 37, 34, 8, 0x0
+    CONTROL "", 4206, "ComboBox", 0x50210003, 54, 36, 30, 30, 0x0
+    CONTROL "Bold", 4207, "Button", 0x50010003, 90, 36, 29, 10, 0x0
+    CONTROL "Posición Interna", 4208, "Button", 0x50000007, 6, 60, 90, 48, 0x0
+    CONTROL "Horizontal:", 4209, "Static", 0x50020000, 12, 72, 36, 8, 0x0
+    CONTROL "", 4210, "ComboBox", 0x50210003, 12, 84, 36, 30, 0x0
+    CONTROL "Vertical:", 4211, "Static", 0x50020000, 54, 72, 30, 8, 0x0
+    CONTROL "", 4212, "ComboBox", 0x50210003, 54, 84, 36, 30, 0x0
+    CONTROL "Valor de Ancho", 4213, "Button", 0x50000007, 6, 114, 90, 30, 0x0
+    CONTROL "", 4214, "ComboBox", 0x50210003, 12, 126, 36, 30, 0x0
+    CONTROL "Otros Ajustes", 4215, "Button", 0x50000007, 108, 60, 96, 84, 0x0
+    CONTROL "Mostrar Bitrate", 4216, "Button", 0x50010003, 114, 72, 64, 10, 0x0
+    CONTROL "Cambiar orden de línea", 4217, "Button", 0x50010003, 114, 84, 89, 10, 0x0
+    CONTROL "Cambiar Alineamiento", 4218, "Button", 0x50010003, 114, 96, 85, 10, 0x0
+    CONTROL "Descarga:", 4219, "Static", 0x50020000, 114, 114, 34, 8, 0x0
+    CONTROL "", 4220, "Edit", 0x50810080, 114, 126, 36, 14, 0x0
+    CONTROL "Subida:", 4221, "Static", 0x50020000, 162, 114, 28, 8, 0x0
+    CONTROL "", 4222, "Edit", 0x50810080, 162, 126, 36, 14, 0x0
+END
+
+2003 DIALOGEX 0, 0, 210, 154
+STYLE 0x48c00048
+FONT 8, "MS Shell Dlg", 400, 0, 0x0
+BEGIN
+    CONTROL "Configuración", 4300, "Button", 0x50000007, 6, 6, 198, 30, 0x0
+    CONTROL "Registro de Tráfico con SQLite Base de Datos", 4301, "Button", 0x50010003, 12, 18, 170, 10, 0x0
+    CONTROL "SQLite Base de Datos", 4302, "Button", 0x50000007, 6, 42, 198, 60, 0x0
+    CONTROL "", 4303, "Edit", 0x50810880, 12, 54, 162, 14, 0x0
+    CONTROL "", 4304, "Button", 0x50010040, 177, 54, 21, 14, 0x0
+    CONTROL "Estado:", 4305, "Static", 0x50020000, 12, 72, 26, 8, 0x0
+    CONTROL "-", 4306, "Static", 0x50020000, 67, 72, 131, 8, 0x0
+    CONTROL "Tamaño:", 4307, "Static", 0x50020000, 12, 84, 32, 8, 0x0
+    CONTROL "-", 4308, "Static", 0x50020000, 67, 84, 131, 8, 0x0
+    CONTROL "Asistente de Importación", 4309, "Static", 0x50020000, 12, 108, 88, 8, 0x0
+    CONTROL "Asistente de Exportación", 4310, "Static", 0x50020000, 12, 120, 87, 8, 0x0
+    CONTROL "Borrar Base de Datos", 4311, "Static", 0x50020000, 129, 108, 75, 8, 0x1000
+    CONTROL "Restablecer Sesión", 4312, "Static", 0x50020000, 136, 120, 66, 8, 0x1000
+    CONTROL "Información Adicional", 4313, "Static", 0x50020000, 12, 138, 77, 8, 0x0
+END
+
+2004 DIALOGEX 0, 0, 210, 154
+STYLE 0x48c00048
+FONT 8, "MS Shell Dlg", 400, 0, 0x0
+BEGIN
+    CONTROL "Configuración", 4400, "Button", 0x50000007, 6, 6, 198, 72, 0x0
+    CONTROL "Activar Toolbar Tooltip", 4401, "Button", 0x50010003, 12, 18, 88, 10, 0x0
+    CONTROL "Tiempo de Retardo (ms):", 4402, "Static", 0x50020000, 12, 37, 90, 8, 0x0
+    CONTROL "", 4403, "ComboBox", 0x50210003, 104, 36, 36, 30, 0x0
+    CONTROL "Qué es un Tooltip?", 4404, "Static", 0x50020000, 12, 126, 66, 8, 0x0
+    CONTROL "Solución de problemas", 4405, "Static", 0x50020000, 12, 138, 80, 8, 0x0
+    CONTROL "Unidad:", 4406, "Static", 0x50020000, 12, 55, 28, 8, 0x0
+    CONTROL "", 4407, "ComboBox", 0x50210003, 104, 54, 36, 30, 0x0
+END
+
+2005 DIALOGEX 0, 0, 210, 154
+STYLE 0x48c00048
+FONT 8, "MS Shell Dlg", 400, 0, 0x0
+BEGIN
+    CONTROL "Restablecer Configuración", 4500, "Button", 0x50000007, 6, 6, 198, 42, 0x0
+    CONTROL "Borra todos los archivos temporales y restablece todos los cambios en la configuración.", 4501, "Static", 0x50020000, 12, 18, 120, 24, 0x0
+    CONTROL "Restablecer", 4502, "Button", 0x50010000, 138, 18, 62, 14, 0x0
+END
+
+2006 DIALOGEX 0, 0, 360, 265
+STYLE 0x80ca00c8
+EXSTYLE 0x00040000
+FONT 8, "MS Shell Dlg", 400, 0, 0x1
+BEGIN
+    CONTROL "Interfaz de Red", 4600, "Button", 0x50000007, 6, 6, 348, 48, 0x0
+    CONTROL "", 4601, "ComboBox", 0x50210003, 12, 18, 276, 30, 0x0
+    CONTROL "<", 4602, "Button", 0x50010000, 294, 17, 12, 14, 0x0
+    CONTROL ">", 4603, "Button", 0x50010000, 306, 17, 12, 14, 0x0
+    CONTROL "", 4604, "Button", 0x50010040, 324, 17, 21, 14, 0x0
+    CONTROL "Estado:", 4605, "Static", 0x50020000, 12, 36, 26, 8, 0x0
+    CONTROL "-", 4606, "Static", 0x50020000, 91, 36, 251, 8, 0x0
+    CONTROL "", 4607, "SysListView32", 0x50810801, 6, 66, 282, 192, 0x0
+    CONTROL "Grupo:", 4608, "Static", 0x50020000, 300, 66, 25, 8, 0x0
+    CONTROL "Día", 4609, "Button", 0x50000009, 300, 78, 26, 10, 0x0
+    CONTROL "Mes", 4610, "Button", 0x50000009, 300, 90, 29, 10, 0x0
+    CONTROL "Unidad:", 4611, "Static", 0x50020000, 300, 108, 28, 8, 0x0
+    CONTROL "", 4612, "ComboBox", 0x50210003, 300, 120, 48, 30, 0x0
+    CONTROL "Base de datos:", 4613, "Static", 0x50020000, 300, 144, 53, 8, 0x0
+    CONTROL "Importar", 4614, "Static", 0x50020000, 300, 156, 32, 8, 0x0
+    CONTROL "Exportar", 4615, "Static", 0x50020000, 300, 168, 29, 8, 0x0
+    CONTROL "Borrar", 4616, "Static", 0x50020000, 300, 180, 23, 8, 0x0
+    CONTROL "Advertencia", 4617, "Button", 0x50010000, 300, 228, 50, 14, 0x0
+    CONTROL "Cerrar", 4618, "Button", 0x50010000, 300, 244, 50, 14, 0x0
+END
+
+2007 DIALOGEX 0, 0, 210, 154
+STYLE 0x80c800c8
+FONT 8, "MS Shell Dlg", 400, 0, 0x0
+BEGIN
+    CONTROL "Asistente de Importación", 4800, "Button", 0x50000007, 6, 6, 198, 138, 0x0
+    CONTROL "Por favor, seleccione el archivo a importar:", 4801, "Static", 0x50020000, 12, 18, 151, 8, 0x0
+    CONTROL "", 4802, "Edit", 0x50810880, 12, 30, 162, 14, 0x0
+    CONTROL "", 4803, "Button", 0x50010040, 180, 30, 20, 14, 0x0
+    CONTROL "Opciones:", 4804, "Static", 0x50020000, 12, 54, 36, 8, 0x0
+    CONTROL "Actualizar Valores Actuale", 4805, "Button", 0x50000009, 54, 54, 99, 10, 0x0
+    CONTROL "Insertar como Nuevos Datos", 4806, "Button", 0x50000009, 54, 66, 107, 10, 0x0
+    CONTROL "Ayuda Online", 4814, "Static", 0x50020000, 155, 55, 47, 8, 0x1000
+    CONTROL "Estado", 4807, "Static", 0x50020000, 12, 84, 186, 8, 0x0
+    CONTROL "", 4808, "msctls_progress32", 0x50800000, 12, 96, 132, 12, 0x0
+    CONTROL "Inicio", 4809, "Button", 0x50010000, 150, 96, 50, 14, 0x0
+    CONTROL "Importados:", 4810, "Static", 0x50020000, 12, 114, 42, 8, 0x0
+    CONTROL "0", 4811, "Static", 0x50020000, 54, 114, 36, 8, 0x0
+    CONTROL "Errores:", 4812, "Static", 0x50020000, 12, 126, 27, 8, 0x0
+    CONTROL "0", 4813, "Static", 0x50020000, 54, 126, 36, 8, 0x0
+    CONTROL "Cerrar", 4815, "Button", 0x50010000, 150, 120, 50, 14, 0x0
+END
+
+2008 DIALOGEX 0, 0, 210, 154
+STYLE 0x80c800c8
+FONT 8, "MS Shell Dlg", 400, 0, 0x0
+BEGIN
+    CONTROL "Asistente de Exportación", 4700, "Button", 0x50000007, 6, 6, 198, 138, 0x0
+    CONTROL "Por favor, elija dónde guardar el archivo:", 4701, "Static", 0x50020000, 12, 18, 146, 8, 0x0
+    CONTROL "", 4702, "Edit", 0x50810880, 12, 30, 162, 14, 0x0
+    CONTROL "", 4703, "Button", 0x50010040, 180, 30, 20, 14, 0x0
+    CONTROL "Opciones:", 4704, "Static", 0x50020000, 12, 54, 36, 8, 0x0
+    CONTROL "Agregar Fila de Descripción", 4705, "Button", 0x50010003, 54, 54, 108, 10, 0x0
+    CONTROL "Ayuda Online", 4713, "Static", 0x50020000, 155, 67, 47, 8, 0x1000
+    CONTROL "Estado", 4706, "Static", 0x50020000, 12, 84, 186, 8, 0x0
+    CONTROL "", 4707, "msctls_progress32", 0x50800000, 12, 96, 132, 12, 0x0
+    CONTROL "Inicio", 4708, "Button", 0x50010000, 150, 96, 50, 14, 0x0
+    CONTROL "Exportados:", 4709, "Static", 0x50020000, 12, 114, 40, 8, 0x0
+    CONTROL "0", 4710, "Static", 0x50020000, 54, 114, 36, 8, 0x0
+    CONTROL "Errores:", 4711, "Static", 0x50020000, 12, 126, 27, 8, 0x0
+    CONTROL "0", 4712, "Static", 0x50020000, 54, 126, 36, 8, 0x0
+    CONTROL "Cerrar", 4714, "Button", 0x50010000, 150, 120, 50, 14, 0x0
+END
+
+2009 DIALOGEX 0, 0, 360, 265
+STYLE 0x80ca00c8
+EXSTYLE 0x00040000
+FONT 8, "MS Shell Dlg", 400, 0, 0x1
+BEGIN
+    CONTROL "Conexiones", 4900, "Button", 0x50000007, 6, 6, 348, 42, 0x0
+    CONTROL "TCP", 4901, "Button", 0x50010003, 56, 18, 29, 10, 0x0
+    CONTROL "UDP", 4902, "Button", 0x50010003, 56, 30, 29, 10, 0x0
+    CONTROL "Mostrar ajenas extremos", 4903, "Button", 0x50010003, 144, 18, 96, 10, 0x0
+    CONTROL "Resolver nombres de host", 4904, "Button", 0x50010003, 144, 30, 99, 10, 0x0
+    CONTROL "", 4905, "Button", 0x50010040, 324, 18, 22, 14, 0x0
+    CONTROL "", 4906, "SysListView32", 0x50810801, 6, 60, 348, 180, 0x0
+    CONTROL "Cerrar", 4907, "Button", 0x50010001, 304, 246, 50, 14, 0x0
+    CONTROL "Protocolos:", -1, "Static", 0x50020000, 12, 18, 37, 8, 0x0
+    CONTROL "Opciones:", -1, "Static", 0x50020000, 108, 18, 33, 8, 0x0
+END
+
+129 MENU
+BEGIN
+    POPUP "*"
+    BEGIN
+        MENUITEM "Info", 8001
+        MENUITEM SEPARATOR
+        MENUITEM "Monitoreo Activado", 8002
+        MENUITEM "Monitoreo Desactivado", 8003
+        MENUITEM SEPARATOR
+        MENUITEM "Tráfico de datos", 8004
+        MENUITEM "Conexiones", 8005
+        MENUITEM "Configuración", 8006
+        MENUITEM SEPARATOR
+        POPUP "Enlaces Rápidos"
+        BEGIN
+            MENUITEM "Conexiones de Red", 8007
+            MENUITEM "Explorador de Red", 8008
+            MENUITEM SEPARATOR
+            MENUITEM "Restablecer Sesión", 8009
+            MENUITEM "Asistente de Importación de Tráfico", 8010
+            MENUITEM "Asistente de Exportación de Tráfico", 8011
+            MENUITEM SEPARATOR
+            MENUITEM "NetSpeedMonitor Sitio Web", 8012
+            MENUITEM "Documentación en línea", 8013
+        END
+        MENUITEM SEPARATOR
+        MENUITEM "Cerrar", 8015
+    END
+END
+
+STRINGTABLE
+BEGIN
+    6000, "Estás seguro de cerrar la barra NetSpeedMonitor? El tráfico no puede ser registrado si NetSpeedMonitor está cerrado."
+    6003, "No fue posible añadir NetSpeedMonitor a la barra de tareas.\n\nPor favor, inténtelo de nuevo. Si el error persiste, por favor intente reparar NetSpeedMonitor."
+    6010, "Restablecer configuración\n\n¿Estás seguro de restablecer su actual configuración de NetSpeedMonitor? Se cargarán los valores por defecto."
+    6011, "Su configuración se ha restablecido exitosamente"
+    6012, "Se ha producido un error mientras trataba de restablecer su actual configuración"
+    6100, "Enero"
+    6101, "Febrero"
+    6102, "Marzo"
+    6103, "Abril"
+    6104, "Mayo"
+    6105, "Junio"
+    6106, "Julio"
+    6107, "Agosto"
+    6108, "Septiembre"
+    6109, "Octubre"
+    6110, "Noviembre"
+    6111, "Diciembre"
+    6112, "Enviado"
+    6113, "Recibido"
+    6114, "Total"
+    6115, "Advertencia\n\nEl autor de NetSpeedMonitor se reserva el derecho de no ser responsable de la exactitud e integridad de la información proporcionada!\n\nVea la documentación en línea para más información."
+    6130, "Borrar la base de datos\n\nSe va a borrar la base de datos. Todos los datos supervisados serán borrados. Estás seguro?"
+    6131, "Base de datos borrada con éxito"
+    6132, "No se ha podido borrar la base de datos"
+    6140, "Presione ""Inicio"" para iniciar la importación de datos"
+    6141, "Cargando ... por favor espere"
+    6142, "Finalizar"
+    6150, "Presione ""Inicio"" para iniciar la exportación de los datos"
+    6151, "Cargando ... por favor espere"
+    6152, "Finalizar"
+    6200, "Enviado:"
+    6201, "Recibido:"
+    6202, "Mes"
+    6203, "Hoy"
+    6204, "Sesión"
+    6205, "Tiempo de actividad del sistema: %d Días %02d:%02d:%02d"
+    6206, "Error de Base de Datos: Vea la configuración para más detalles!"
+    6207, "El Monitoreo está desactivado"
+    6208, "Error al obtener datos de Interfaz de Red"
+    6300, "General"
+    6301, "Fijar Monitoreo Encendido/Apagado"
+    6302, "Buscar actualizaciones"
+    6303, "Restaurar sesión"
+    6304, "Relación abierta"
+    6305, "Abrir Diálogo de Configuración"
+    6306, "Abrir Diálogo de Tráfico"
+    6307, "Asistente de Importación de Tráfico"
+    6308, "Asistente de Exportación de Tráfico"
+    6309, "Abrir Sitio Web"
+    6310, "Abrir Notas de la Versión"
+    6311, "Abrir Notas de la Versión"
+    6312, "Abrir Explorador de Red"
+    6313, "Cambiar Interfaz de Red"
+    6314, "Estado de Interfaz (activar/desactivar)"
+    6315, "Cambiar Bitrate"
+    6316, "Cambiar Precisión"
+    6317, "Cerrar barra de herramientas"
+    6400, "Diseño"
+    6401, "Por defecto"
+    6402, "Sin Alisado"
+    6403, "Sin Alisado"
+    6404, "ClearType"
+    6405, "Izquierda"
+    6406, "Centro"
+    6407, "Derecha"
+    6408, "Arriba"
+    6409, "Medio"
+    6410, "Abajo"
+    6500, "Base de datos"
+    6600, "Tooltip"
+    6700, "Avanzado"
+    6800, "Proceso"
+    6801, "PID"
+    6802, "Local"
+    6803, "Remote"
+    6804, "State"
+    13300, "Información de Idioma"
+    13301, "NetSpeedMonitor está diseñado como una interfaz de usuario multilingüe (MUI). Si está interesado en traducir NetSpeedMonitor a otro idioma, póngase en contacto conmigo."
+    15010, "Tráfico Registrado en Base de datos"
+    15011, "Si el Registro de Tráfico en Base de Datos está habilitado, NetSpeedMonitor supervisará la cantidad de datos transferidos por la Interfaz de Red seleccionada y la guardará en una base de datos."
+    15012, "Vea la documentación en línea para más información."
+    16010, "Tiene problemas con el Tooltip?"
+    16011, "A menudo, el Tooltip no aparece aún estando activado en la configuración."
+    16012, "Este problema puede ser causado por varias cuestiones. La causa más probable es, que la información sobre herramientas haya sido desactivada en todo el sistema (por ejemplo mediante una herramienta de ajuste)."
+    16013, "Si este es el caso, tienes que activarla. De lo contrario, NetSpeedMonitor Tooltip, no funcionará."
+    16020, "Qué es un Tooltip?"
+    16021, "El Tooltip de NetSpeedMonitor se oculta la mayor parte del tiempo. Aparece automáticamente y muestra alguna información cuando usted detiene el puntero del ratón sobre la barra de herramientas NetSpeedMonitor."
+    16022, "La unidad de todos los valores es megabyte."
+END

@@ -1,0 +1,474 @@
+#include "nsm.h"
+#include <shlobj.h>
+#include <shobjidl.h>
+#include <uxtheme.h>
+#include <shlwapi.h>
+#include <cstdio>
+#include <commctrl.h>
+
+namespace {
+
+const wchar_t kClass[] = L"NetSpeedMonitorBand";
+const UINT kTimer = 1;
+const UINT WM_APP_CLOSE = WM_APP + 1;
+
+class Band;
+Band* g_band = nullptr;
+Monitor g_monitor;
+
+struct Layout {
+    std::wstring label[2];
+    std::wstring value[2];
+    SIZE labelSize[2];
+    SIZE valueSize;
+    SIZE gap;
+    SIZE total;
+};
+
+long Larger(long a, long b) {
+    return a > b ? a : b;
+}
+
+std::wstring FormatValue(double rate) {
+    Settings& settings = AppSettings();
+    const Unit& unit = kUnits[settings.Int(CoreBitrate)];
+    wchar_t text[64];
+    swprintf(text, 64, L"%.*f", settings.Int(CorePrecision), rate * unit.factor);
+    std::wstring out = text;
+    if (settings.Int(LayoutBitrate)) out += std::wstring(L" ") + unit.name;
+    return out;
+}
+
+std::wstring ValueTemplate() {
+    Settings& settings = AppSettings();
+    std::wstring out(settings.Int(LayoutValueWidth), L'0');
+    if (settings.Int(CorePrecision) > 0) out += L"." + std::wstring(settings.Int(CorePrecision), L'0');
+    if (settings.Int(LayoutBitrate)) out += std::wstring(L" ") + kUnits[settings.Int(CoreBitrate)].name;
+    return out;
+}
+
+HFONT CreateBandFont(HDC dc) {
+    Settings& settings = AppSettings();
+    LOGFONTW font = {};
+    GetObjectW(GetStockObject(DEFAULT_GUI_FONT), sizeof(font), &font);
+    lstrcpynW(font.lfFaceName, settings.Text(LayoutFont).c_str(), LF_FACESIZE);
+    font.lfHeight = -MulDiv(settings.Int(LayoutSize), GetDeviceCaps(dc, LOGPIXELSY), 72);
+    font.lfWidth = 0;
+    font.lfWeight = settings.Int(LayoutBold) ? FW_BOLD : FW_NORMAL;
+    static const BYTE quality[4] = {DEFAULT_QUALITY, ANTIALIASED_QUALITY, NONANTIALIASED_QUALITY, CLEARTYPE_QUALITY};
+    font.lfQuality = quality[settings.Int(LayoutQuality)];
+    return CreateFontIndirectW(&font);
+}
+
+class Band : public IDeskBand2, public IObjectWithSite, public IPersistStream, public IInputObject {
+public:
+    Band() { ModuleLock(); }
+    virtual ~Band() {
+        if (g_band == this) g_band = nullptr;
+        if (site) site->Release();
+        ModuleUnlock();
+    }
+
+    STDMETHODIMP QueryInterface(REFIID riid, void** out) override {
+        if (!out) return E_POINTER;
+        *out = nullptr;
+        if (riid == IID_IUnknown || riid == IID_IOleWindow || riid == IID_IDockingWindow || riid == IID_IDeskBand || riid == IID_IDeskBand2) *out = static_cast<IDeskBand2*>(this);
+        else if (riid == IID_IObjectWithSite) *out = static_cast<IObjectWithSite*>(this);
+        else if (riid == IID_IPersist || riid == IID_IPersistStream) *out = static_cast<IPersistStream*>(this);
+        else if (riid == IID_IInputObject) *out = static_cast<IInputObject*>(this);
+        else return E_NOINTERFACE;
+        AddRef();
+        return S_OK;
+    }
+    STDMETHODIMP_(ULONG) AddRef() override { return InterlockedIncrement(&refs); }
+    STDMETHODIMP_(ULONG) Release() override {
+        LONG left = InterlockedDecrement(&refs);
+        if (!left) delete this;
+        return left;
+    }
+
+    STDMETHODIMP GetWindow(HWND* out) override {
+        *out = window;
+        return S_OK;
+    }
+    STDMETHODIMP ContextSensitiveHelp(BOOL) override { return E_NOTIMPL; }
+
+    STDMETHODIMP ShowDW(BOOL show) override {
+        if (window) ShowWindow(window, show ? SW_SHOW : SW_HIDE);
+        return S_OK;
+    }
+    STDMETHODIMP CloseDW(DWORD) override {
+        if (window) {
+            ShowWindow(window, SW_HIDE);
+            DestroyWindow(window);
+            window = nullptr;
+        }
+        return S_OK;
+    }
+    STDMETHODIMP ResizeBorderDW(LPCRECT, IUnknown*, BOOL) override { return E_NOTIMPL; }
+
+    STDMETHODIMP GetBandInfo(DWORD id, DWORD, DESKBANDINFO* info) override {
+        bandId = id;
+        if (!info) return E_INVALIDARG;
+        SIZE size = Measure();
+        if (info->dwMask & DBIM_MINSIZE) {
+            info->ptMinSize.x = size.cx;
+            info->ptMinSize.y = size.cy;
+        }
+        if (info->dwMask & DBIM_MAXSIZE) {
+            info->ptMaxSize.x = -1;
+            info->ptMaxSize.y = -1;
+        }
+        if (info->dwMask & DBIM_INTEGRAL) {
+            info->ptIntegral.x = 1;
+            info->ptIntegral.y = 1;
+        }
+        if (info->dwMask & DBIM_ACTUAL) {
+            info->ptActual.x = size.cx;
+            info->ptActual.y = size.cy;
+        }
+        info->dwMask &= ~(DBIM_TITLE | DBIM_BKCOLOR);
+        if (info->dwMask & DBIM_MODEFLAGS) info->dwModeFlags = DBIMF_NORMAL | DBIMF_VARIABLEHEIGHT;
+        return S_OK;
+    }
+
+    STDMETHODIMP CanRenderComposited(BOOL* out) override {
+        *out = TRUE;
+        return S_OK;
+    }
+    STDMETHODIMP SetCompositionState(BOOL enabled) override {
+        composited = enabled;
+        if (window) InvalidateRect(window, nullptr, TRUE);
+        return S_OK;
+    }
+    STDMETHODIMP GetCompositionState(BOOL* out) override {
+        *out = composited;
+        return S_OK;
+    }
+
+    STDMETHODIMP SetSite(IUnknown* unknown) override {
+        if (site) {
+            site->Release();
+            site = nullptr;
+        }
+        if (!unknown) {
+            CloseDW(0);
+            return S_OK;
+        }
+        IOleWindow* parentWindow = nullptr;
+        HWND parent = nullptr;
+        if (SUCCEEDED(unknown->QueryInterface(IID_IOleWindow, (void**)&parentWindow))) {
+            parentWindow->GetWindow(&parent);
+            parentWindow->Release();
+        }
+        if (!parent) return E_FAIL;
+        unknown->QueryInterface(IID_IInputObjectSite, (void**)&site);
+        if (!window) Create(parent);
+        return window ? S_OK : E_FAIL;
+    }
+    STDMETHODIMP GetSite(REFIID riid, void** out) override {
+        if (!site) {
+            *out = nullptr;
+            return E_FAIL;
+        }
+        return site->QueryInterface(riid, out);
+    }
+
+    STDMETHODIMP GetClassID(CLSID* out) override {
+        *out = CLSID_NetSpeedMonitor;
+        return S_OK;
+    }
+    STDMETHODIMP IsDirty() override { return S_FALSE; }
+    STDMETHODIMP Load(IStream*) override { return S_OK; }
+    STDMETHODIMP Save(IStream*, BOOL) override { return S_OK; }
+    STDMETHODIMP GetSizeMax(ULARGE_INTEGER* out) override {
+        out->QuadPart = 0;
+        return S_OK;
+    }
+
+    STDMETHODIMP UIActivateIO(BOOL, MSG*) override { return S_OK; }
+    STDMETHODIMP HasFocusIO() override { return S_FALSE; }
+    STDMETHODIMP TranslateAcceleratorIO(MSG*) override { return S_FALSE; }
+
+    void Refresh() {
+        if (!window) return;
+        SIZE size = Measure();
+        if (size.cx != shown.cx || size.cy != shown.cy) {
+            shown = size;
+            IOleCommandTarget* target = nullptr;
+            if (site && SUCCEEDED(site->QueryInterface(IID_IOleCommandTarget, (void**)&target))) {
+                VARIANT id;
+                id.vt = VT_I4;
+                id.lVal = (LONG)bandId;
+                target->Exec(&CGID_DeskBand, DBID_BANDINFOCHANGED, OLECMDEXECOPT_DODEFAULT, &id, nullptr);
+                target->Release();
+            }
+        }
+        InvalidateRect(window, nullptr, TRUE);
+    }
+
+    HWND Window() const { return window; }
+
+private:
+    void Create(HWND parent) {
+        WNDCLASSW cls = {};
+        cls.lpfnWndProc = WndProc;
+        cls.hInstance = g_module;
+        cls.hCursor = LoadCursorW(nullptr, IDC_ARROW);
+        cls.lpszClassName = kClass;
+        cls.style = CS_DBLCLKS | CS_HREDRAW | CS_VREDRAW;
+        RegisterClassW(&cls);
+        window = CreateWindowExW(0, kClass, L"NetSpeedMonitor", WS_CHILD | WS_CLIPSIBLINGS, 0, 0, 10, 10, parent, nullptr, g_module, this);
+        if (!window) return;
+        g_band = this;
+        g_monitor.Sample();
+        shown = Measure();
+        SetTimer(window, kTimer, 1000, nullptr);
+    }
+
+    Layout Compute(HDC dc) {
+        Settings& settings = AppSettings();
+        Layout out = {};
+        bool swap = settings.Int(LayoutChangeOrder) == 1;
+        out.label[0] = settings.Text(swap ? LayoutTextRecv : LayoutTextSent);
+        out.label[1] = settings.Text(swap ? LayoutTextSent : LayoutTextRecv);
+        bool on = settings.Int(CoreMonitoring) == 1 && g_monitor.Ready();
+        double first = swap ? g_monitor.RecvRate() : g_monitor.SentRate();
+        double second = swap ? g_monitor.SentRate() : g_monitor.RecvRate();
+        out.value[0] = on ? FormatValue(first) : L"---";
+        out.value[1] = on ? FormatValue(second) : L"---";
+        std::wstring sample = ValueTemplate();
+        for (int i = 0; i < 2; ++i) GetTextExtentPoint32W(dc, out.label[i].c_str(), (int)out.label[i].size(), &out.labelSize[i]);
+        GetTextExtentPoint32W(dc, sample.c_str(), (int)sample.size(), &out.valueSize);
+        GetTextExtentPoint32W(dc, L" ", 1, &out.gap);
+        for (int i = 0; i < 2; ++i) {
+            SIZE size;
+            GetTextExtentPoint32W(dc, out.value[i].c_str(), (int)out.value[i].size(), &size);
+            if (size.cx > out.valueSize.cx) out.valueSize.cx = size.cx;
+        }
+        int lineHeight = Larger(out.valueSize.cy, Larger(out.labelSize[0].cy, out.labelSize[1].cy));
+        if (settings.Int(LayoutAlignment) == 1) {
+            out.total.cx = out.labelSize[0].cx + out.labelSize[1].cx + 2 * (out.gap.cx + out.valueSize.cx) + settings.Int(LayoutMarginHor);
+            out.total.cy = lineHeight;
+        } else {
+            out.total.cx = Larger(out.labelSize[0].cx, out.labelSize[1].cx) + out.gap.cx + out.valueSize.cx;
+            out.total.cy = 2 * lineHeight + settings.Int(LayoutMarginVer);
+        }
+        return out;
+    }
+
+    SIZE Measure() {
+        HDC dc = GetDC(window);
+        HFONT font = CreateBandFont(dc);
+        HGDIOBJ old = SelectObject(dc, font);
+        Layout layout = Compute(dc);
+        SelectObject(dc, old);
+        DeleteObject(font);
+        ReleaseDC(window, dc);
+        SIZE size = layout.total;
+        size.cx = Larger(1, size.cx + AppSettings().Int(LayoutMargin));
+        return size;
+    }
+
+    void Text(HDC dc, HTHEME theme, const std::wstring& text, RECT rect, UINT flags) {
+        Settings& settings = AppSettings();
+        flags |= DT_SINGLELINE | DT_NOPREFIX | DT_VCENTER;
+        if (theme) {
+            DTTOPTS options = {};
+            options.dwSize = sizeof(options);
+            options.dwFlags = DTT_TEXTCOLOR | DTT_COMPOSITED | DTT_GLOWSIZE;
+            options.crText = (COLORREF)settings.Int(LayoutColor);
+            options.iGlowSize = settings.Int(LayoutGlow);
+            DrawThemeTextEx(theme, dc, 0, 0, text.c_str(), -1, flags, &rect, &options);
+        } else {
+            SetTextColor(dc, (COLORREF)settings.Int(LayoutColor));
+            SetBkMode(dc, TRANSPARENT);
+            DrawTextExW(dc, (LPWSTR)text.c_str(), -1, &rect, flags, nullptr);
+        }
+    }
+
+    void Paint(HDC target) {
+        Settings& settings = AppSettings();
+        RECT client;
+        GetClientRect(window, &client);
+        HTHEME theme = IsThemeActive() ? OpenThemeData(nullptr, L"BUTTON") : nullptr;
+        HDC dc = nullptr;
+        HPAINTBUFFER buffer = BeginBufferedPaint(target, &client, BPBF_TOPDOWNDIB, nullptr, &dc);
+        if (!buffer) dc = target;
+        if (theme) {
+            BufferedPaintClear(buffer, nullptr);
+            DrawThemeParentBackground(window, dc, &client);
+        } else {
+            FillRect(dc, &client, GetSysColorBrush(COLOR_3DFACE));
+        }
+        HFONT font = CreateBandFont(dc);
+        HGDIOBJ old = SelectObject(dc, font);
+        Layout layout = Compute(dc);
+        int width = client.right - client.left;
+        int height = client.bottom - client.top;
+        int x = 0;
+        int y = 0;
+        if (settings.Int(LayoutPosHor) == 1) x = (width - layout.total.cx) / 2;
+        else if (settings.Int(LayoutPosHor) == 2) x = width - layout.total.cx;
+        if (settings.Int(LayoutPosVer) == 1) y = (height - layout.total.cy) / 2;
+        else if (settings.Int(LayoutPosVer) == 2) y = height - layout.total.cy;
+        int lineHeight = settings.Int(LayoutAlignment) == 1 ? layout.total.cy : (layout.total.cy - settings.Int(LayoutMarginVer)) / 2;
+        if (settings.Int(LayoutAlignment) == 1) {
+            int left = x;
+            for (int i = 0; i < 2; ++i) {
+                RECT label = {left, y, left + layout.labelSize[i].cx, y + lineHeight};
+                Text(dc, theme, layout.label[i], label, DT_LEFT);
+                left += layout.labelSize[i].cx + layout.gap.cx;
+                RECT value = {left, y, left + layout.valueSize.cx, y + lineHeight};
+                Text(dc, theme, layout.value[i], value, DT_RIGHT);
+                left += layout.valueSize.cx + settings.Int(LayoutMarginHor);
+            }
+        } else {
+            int labelWidth = Larger(layout.labelSize[0].cx, layout.labelSize[1].cx);
+            for (int i = 0; i < 2; ++i) {
+                int top = y + i * (lineHeight + settings.Int(LayoutMarginVer));
+                RECT label = {x, top, x + labelWidth, top + lineHeight};
+                Text(dc, theme, layout.label[i], label, DT_LEFT);
+                RECT value = {x + labelWidth + layout.gap.cx, top, x + layout.total.cx, top + lineHeight};
+                Text(dc, theme, layout.value[i], value, DT_RIGHT);
+            }
+        }
+        SelectObject(dc, old);
+        DeleteObject(font);
+        if (buffer) EndBufferedPaint(buffer, TRUE);
+        if (theme) CloseThemeData(theme);
+    }
+
+    void ShowMenu() {
+        HMENU menu = LoadUiMenu(129);
+        if (!menu) return;
+        HMENU popup = GetSubMenu(menu, 0);
+        bool on = AppSettings().Int(CoreMonitoring) == 1;
+        CheckMenuRadioItem(popup, CmdMonitoringOn, CmdMonitoringOff, on ? CmdMonitoringOn : CmdMonitoringOff, MF_BYCOMMAND);
+        for (int command : {CmdDataTraffic, CmdConnections, CmdImport, CmdExport}) EnableMenuItem(popup, command, MF_BYCOMMAND | MF_GRAYED);
+        POINT point;
+        GetCursorPos(&point);
+        SetForegroundWindow(window);
+        int command = TrackPopupMenu(popup, TPM_RETURNCMD | TPM_RIGHTBUTTON | TPM_NONOTIFY, point.x, point.y, 0, window, nullptr);
+        DestroyMenu(menu);
+        if (command) RunCommand(window, command);
+    }
+
+    void Close() {
+        AddRef();
+        ITrayDeskBand* tray = nullptr;
+        if (SUCCEEDED(CoCreateInstance(CLSID_TrayDeskBand, nullptr, CLSCTX_ALL, IID_ITrayDeskBand, (void**)&tray))) {
+            tray->HideDeskBand(CLSID_NetSpeedMonitor);
+            tray->Release();
+        }
+        Release();
+    }
+
+    static LRESULT CALLBACK WndProc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam) {
+        Band* band = (Band*)GetWindowLongPtrW(hwnd, GWLP_USERDATA);
+        switch (message) {
+        case WM_NCCREATE:
+            SetWindowLongPtrW(hwnd, GWLP_USERDATA, (LONG_PTR)((CREATESTRUCTW*)lparam)->lpCreateParams);
+            break;
+        case WM_TIMER:
+            if (band && wparam == kTimer) {
+                g_monitor.Sample();
+                band->Refresh();
+            }
+            return 0;
+        case WM_ERASEBKGND:
+            return 1;
+        case WM_PAINT: {
+            PAINTSTRUCT paint;
+            HDC dc = BeginPaint(hwnd, &paint);
+            if (band) band->Paint(dc);
+            EndPaint(hwnd, &paint);
+            return 0;
+        }
+        case WM_THEMECHANGED:
+        case WM_SETTINGCHANGE:
+            if (band) band->Refresh();
+            break;
+        case WM_RBUTTONUP:
+            if (band) band->ShowMenu();
+            return 0;
+        case WM_LBUTTONDBLCLK:
+            RunDoubleClick(hwnd);
+            return 0;
+        case WM_APP_CLOSE:
+            if (band) band->Close();
+            return 0;
+        case WM_DESTROY:
+            KillTimer(hwnd, kTimer);
+            if (band && band->window == hwnd) band->window = nullptr;
+            SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0);
+            break;
+        }
+        return DefWindowProcW(hwnd, message, wparam, lparam);
+    }
+
+    LONG refs = 1;
+    HWND window = nullptr;
+    IInputObjectSite* site = nullptr;
+    DWORD bandId = 0;
+    BOOL composited = FALSE;
+    SIZE shown = {};
+};
+
+class Factory : public IClassFactory {
+public:
+    STDMETHODIMP QueryInterface(REFIID riid, void** out) override {
+        if (riid == IID_IUnknown || riid == IID_IClassFactory) {
+            *out = static_cast<IClassFactory*>(this);
+            AddRef();
+            return S_OK;
+        }
+        *out = nullptr;
+        return E_NOINTERFACE;
+    }
+    STDMETHODIMP_(ULONG) AddRef() override {
+        ModuleLock();
+        return 2;
+    }
+    STDMETHODIMP_(ULONG) Release() override {
+        ModuleUnlock();
+        return 1;
+    }
+    STDMETHODIMP CreateInstance(IUnknown* outer, REFIID riid, void** out) override {
+        *out = nullptr;
+        if (outer) return CLASS_E_NOAGGREGATION;
+        INITCOMMONCONTROLSEX controls = {sizeof(controls), ICC_STANDARD_CLASSES | ICC_TAB_CLASSES | ICC_LISTVIEW_CLASSES | ICC_PROGRESS_CLASS};
+        InitCommonControlsEx(&controls);
+        AppSettings().Load();
+        Band* band = new Band();
+        HRESULT result = band->QueryInterface(riid, out);
+        band->Release();
+        return result;
+    }
+    STDMETHODIMP LockServer(BOOL lock) override {
+        if (lock) ModuleLock();
+        else ModuleUnlock();
+        return S_OK;
+    }
+};
+
+Factory g_factory;
+
+}
+
+HRESULT GetBandFactory(REFIID riid, void** out) {
+    return g_factory.QueryInterface(riid, out);
+}
+
+void RefreshBand() {
+    if (g_band) g_band->Refresh();
+}
+
+void ResetSession() {
+    g_monitor.ResetSession();
+    RefreshBand();
+}
+
+void CloseToolbar() {
+    if (g_band && g_band->Window()) PostMessageW(g_band->Window(), WM_APP_CLOSE, 0, 0);
+}
