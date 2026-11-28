@@ -90,19 +90,23 @@ void ShowInfo(HWND owner) {
     open = false;
 }
 
-void RunCommand(HWND owner, int command) {
+void RunCommand(HWND, int command) {
     switch (command) {
-    case CmdInfo: ShowInfo(owner); break;
+    case CmdInfo: ShowInfo(nullptr); break;
     case CmdMonitoringOn: SetMonitoring(true); break;
     case CmdMonitoringOff: SetMonitoring(false); break;
-    case CmdConfiguration: ShowConfiguration(owner); break;
+    case CmdDataTraffic: ShowTraffic(nullptr); break;
+    case CmdConnections: ShowConnections(nullptr); break;
+    case CmdConfiguration: ShowConfiguration(nullptr); break;
     case CmdNetworkConnections: Explore(L"::{7007ACC7-3202-11D1-AAD2-00805FC1270E}"); break;
     case CmdNetworkExplorer: Explore(L"::{F02C1A0D-BE21-4350-88B0-7367FC96EF3C}"); break;
     case CmdResetSession: ResetSession(); break;
+    case CmdImport: ShowImport(nullptr); break;
+    case CmdExport: ShowExport(nullptr); break;
     case CmdWebsite: OpenUrl(kWebsiteCom, kWebsiteDe); break;
     case CmdDocumentation: OpenUrl(kDocsCom, kDocsDe); break;
     case CmdClose:
-        if (SHMessageBoxCheckW(owner, Str(6000).c_str(), L"NetSpeedMonitor", MB_YESNO | MB_ICONQUESTION, IDYES, kCloseCheck) == IDYES) CloseToolbar();
+        if (SHMessageBoxCheckW(nullptr, Str(6000).c_str(), L"NetSpeedMonitor", MB_YESNO | MB_ICONQUESTION, IDYES, kCloseCheck) == IDYES) CloseToolbar();
         break;
     }
 }

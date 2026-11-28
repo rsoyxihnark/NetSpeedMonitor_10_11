@@ -7,7 +7,9 @@ import struct
 import subprocess
 import sys
 import tempfile
+import urllib.request
 import uuid
+import zipfile
 from pathlib import Path
 
 import pefile
@@ -20,7 +22,10 @@ DIST = ROOT / "dist"
 SRC = ROOT / "src"
 CORE = "Core601"
 MINGW = "x86_64-w64-mingw32-"
-LIBS = ["ole32", "oleaut32", "uuid", "uxtheme", "comctl32", "comdlg32", "iphlpapi", "shlwapi", "shell32", "gdi32", "user32", "advapi32"]
+SQLITE_URL = "https://www.sqlite.org/2026/sqlite-amalgamation-3540100.zip"
+SQLITE_SHA3 = "92281c86e2957f9b9305890f9ac04204caa7b677cc868dc326d942689df28e30"
+CACHE = ROOT / ".cache"
+LIBS = ["ws2_32", "ole32", "oleaut32", "uuid", "uxtheme", "comctl32", "comdlg32", "iphlpapi", "shlwapi", "shell32", "gdi32", "user32", "advapi32"]
 RT_VERSION = 16
 RT_DIALOG = 5
 RT_MENU = 4
@@ -491,16 +496,32 @@ def run(*args, cwd=None):
     return result.stdout
 
 
+def fetch_sqlite(work):
+    archive = CACHE / SQLITE_URL.rsplit("/", 1)[-1]
+    if not archive.exists() or hashlib.sha3_256(archive.read_bytes()).hexdigest() != SQLITE_SHA3:
+        CACHE.mkdir(exist_ok=True)
+        with urllib.request.urlopen(SQLITE_URL, timeout=120) as response:
+            archive.write_bytes(response.read())
+    if hashlib.sha3_256(archive.read_bytes()).hexdigest() != SQLITE_SHA3:
+        sys.exit(f"{SQLITE_URL} does not match the SQLite release this build was written for")
+    with zipfile.ZipFile(archive) as bundle:
+        for name in bundle.namelist():
+            if name.endswith(("/sqlite3.c", "/sqlite3.h")):
+                (work / name.rsplit("/", 1)[-1]).write_bytes(bundle.read(name))
+
+
 def compile_core(version, out):
     numbers = file_version(version)
     work = Path(tempfile.mkdtemp(prefix="nsm-core-"))
     try:
+        fetch_sqlite(work)
         (work / "version.h").write_text(
             f"#define NSM_FILEVERSION {','.join(map(str, numbers))}\n"
             f"#define NSM_FILEVERSION_TEXT \"{', '.join(map(str, numbers))}\"\n"
             f"#define NSM_VERSION_TEXT L\"{version}\"\n", encoding="ascii")
         flags = ["-std=c++17", "-O2", "-Wall", "-Wextra", "-Werror", "-DUNICODE", "-D_UNICODE", "-DWINVER=0x0601", "-D_WIN32_WINNT=0x0601", "-fno-exceptions", "-fno-rtti", "-I", str(work)]
-        objects = []
+        objects = [str(work / "sqlite3.o")]
+        run(MINGW + "gcc", "-c", "-O2", "-DSQLITE_OMIT_LOAD_EXTENSION", "-DSQLITE_DEFAULT_MEMSTATUS=0", "-DSQLITE_DQS=0", "-DSQLITE_OMIT_DEPRECATED", "-o", objects[-1], str(work / "sqlite3.c"))
         for source in sorted(SRC.glob("*.cpp")):
             objects.append(str(work / (source.stem + ".o")))
             run(MINGW + "g++", "-c", *flags, "-o", objects[-1], str(source))

@@ -11,10 +11,36 @@ namespace {
 const wchar_t kClass[] = L"NetSpeedMonitorBand";
 const UINT kTimer = 1;
 const UINT WM_APP_CLOSE = WM_APP + 1;
+const UINT WM_APP_WELCOME = WM_APP + 2;
+const int kFlushTicks = 60;
+
+struct Pending {
+    SYSTEMTIME day = {};
+    std::wstring name;
+    double sent = 0;
+    double recv = 0;
+    int ticks = 0;
+};
+
+Pending g_pending;
+
+void Log() {
+    Monitor& monitor = AppMonitor();
+    if (!AppSettings().Int(TrafficEnable) || !monitor.Ready()) return;
+    SYSTEMTIME now;
+    GetLocalTime(&now);
+    if (now.wDay != g_pending.day.wDay || now.wMonth != g_pending.day.wMonth || now.wYear != g_pending.day.wYear || monitor.Name() != g_pending.name) {
+        FlushTraffic();
+        g_pending.day = now;
+        g_pending.name = monitor.Name();
+    }
+    g_pending.sent += monitor.DeltaSent();
+    g_pending.recv += monitor.DeltaRecv();
+    if (++g_pending.ticks >= kFlushTicks) FlushTraffic();
+}
 
 class Band;
 Band* g_band = nullptr;
-Monitor g_monitor;
 
 struct Layout {
     std::wstring label[2];
@@ -221,9 +247,10 @@ private:
         window = CreateWindowExW(0, kClass, L"NetSpeedMonitor", WS_CHILD | WS_CLIPSIBLINGS, 0, 0, 10, 10, parent, nullptr, g_module, this);
         if (!window) return;
         g_band = this;
-        g_monitor.Sample();
+        AppMonitor().Sample();
         shown = Measure();
         SetTimer(window, kTimer, 1000, nullptr);
+        if (AppSettings().Int(DialogWelcome)) PostMessageW(window, WM_APP_WELCOME, 0, 0);
     }
 
     Layout Compute(HDC dc) {
@@ -232,9 +259,9 @@ private:
         bool swap = settings.Int(LayoutChangeOrder) == 1;
         out.label[0] = settings.Text(swap ? LayoutTextRecv : LayoutTextSent);
         out.label[1] = settings.Text(swap ? LayoutTextSent : LayoutTextRecv);
-        bool on = settings.Int(CoreMonitoring) == 1 && g_monitor.Ready();
-        double first = swap ? g_monitor.RecvRate() : g_monitor.SentRate();
-        double second = swap ? g_monitor.SentRate() : g_monitor.RecvRate();
+        bool on = settings.Int(CoreMonitoring) == 1 && AppMonitor().Ready();
+        double first = swap ? AppMonitor().RecvRate() : AppMonitor().SentRate();
+        double second = swap ? AppMonitor().SentRate() : AppMonitor().RecvRate();
         out.value[0] = on ? FormatValue(first) : L"---";
         out.value[1] = on ? FormatValue(second) : L"---";
         std::wstring sample = ValueTemplate();
@@ -345,7 +372,6 @@ private:
         HMENU popup = GetSubMenu(menu, 0);
         bool on = AppSettings().Int(CoreMonitoring) == 1;
         CheckMenuRadioItem(popup, CmdMonitoringOn, CmdMonitoringOff, on ? CmdMonitoringOn : CmdMonitoringOff, MF_BYCOMMAND);
-        for (int command : {CmdDataTraffic, CmdConnections, CmdImport, CmdExport}) EnableMenuItem(popup, command, MF_BYCOMMAND | MF_GRAYED);
         POINT point;
         GetCursorPos(&point);
         SetForegroundWindow(window);
@@ -372,8 +398,10 @@ private:
             break;
         case WM_TIMER:
             if (band && wparam == kTimer) {
-                g_monitor.Sample();
+                AppMonitor().Sample();
+                Log();
                 band->Refresh();
+                UpdateTooltip();
             }
             return 0;
         case WM_ERASEBKGND:
@@ -389,7 +417,22 @@ private:
         case WM_SETTINGCHANGE:
             if (band) band->Refresh();
             break;
+        case WM_MOUSEMOVE: {
+            TRACKMOUSEEVENT track = {sizeof(track), TME_HOVER | TME_LEAVE, hwnd, (DWORD)(AppSettings().Int(TooltipDelay) > 0 ? AppSettings().Int(TooltipDelay) : 1)};
+            TrackMouseEvent(&track);
+            return 0;
+        }
+        case WM_MOUSEHOVER:
+            if (AppSettings().Int(TooltipEnable)) ShowTooltip(hwnd, true);
+            return 0;
+        case WM_MOUSELEAVE:
+            ShowTooltip(hwnd, false);
+            return 0;
+        case WM_APP_WELCOME:
+            ShowWelcome(nullptr);
+            return 0;
         case WM_RBUTTONUP:
+            ShowTooltip(hwnd, false);
             if (band) band->ShowMenu();
             return 0;
         case WM_LBUTTONDBLCLK:
@@ -400,6 +443,8 @@ private:
             return 0;
         case WM_DESTROY:
             KillTimer(hwnd, kTimer);
+            ShowTooltip(hwnd, false);
+            FlushTraffic();
             if (band && band->window == hwnd) band->window = nullptr;
             SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0);
             break;
@@ -460,12 +505,25 @@ HRESULT GetBandFactory(REFIID riid, void** out) {
     return g_factory.QueryInterface(riid, out);
 }
 
+void FlushTraffic() {
+    if (g_pending.ticks && (g_pending.sent > 0 || g_pending.recv > 0) && AppSettings().Int(TrafficEnable)) {
+        AppDatabase().Add(g_pending.name, g_pending.day.wYear, g_pending.day.wMonth, g_pending.day.wDay, g_pending.sent, g_pending.recv, false);
+    }
+    g_pending.sent = g_pending.recv = 0;
+    g_pending.ticks = 0;
+}
+
+void PendingTraffic(double& sent, double& recv) {
+    sent = g_pending.sent;
+    recv = g_pending.recv;
+}
+
 void RefreshBand() {
     if (g_band) g_band->Refresh();
 }
 
 void ResetSession() {
-    g_monitor.ResetSession();
+    AppMonitor().ResetSession();
     RefreshBand();
 }
 

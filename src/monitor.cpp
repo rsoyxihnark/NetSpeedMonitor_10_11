@@ -76,6 +76,7 @@ bool Monitor::Sample() {
         if (!Find(found) || !ReadRow(found, row)) {
             ready = false;
             sentRate = recvRate = 0;
+            deltaSent = deltaRecv = 0;
             return false;
         }
         fresh = !ready || found != index;
@@ -88,6 +89,7 @@ bool Monitor::Sample() {
         lastRecv = row.InOctets;
         lastTick = tick;
         sentRate = recvRate = 0;
+        deltaSent = deltaRecv = 0;
         sessionSent = sessionRecv = 0;
         ready = true;
         return true;
@@ -98,13 +100,20 @@ bool Monitor::Sample() {
     lastSent = row.OutOctets;
     lastRecv = row.InOctets;
     lastTick = tick;
-    sessionSent += (double)sent;
-    sessionRecv += (double)recv;
+    deltaSent = (double)sent;
+    deltaRecv = (double)recv;
+    sessionSent += deltaSent;
+    sessionRecv += deltaRecv;
     if (seconds > 0.05) {
         sentRate = sent / seconds;
         recvRate = recv / seconds;
     }
     return true;
+}
+
+Monitor& AppMonitor() {
+    static Monitor monitor;
+    return monitor;
 }
 
 void Monitor::ResetSession() {

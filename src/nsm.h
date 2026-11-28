@@ -88,6 +88,41 @@ struct Adapter {
 
 std::vector<Adapter> ListAdapters();
 
+struct TrafficRow {
+    std::wstring name;
+    int year;
+    int month;
+    int day;
+    double sent;
+    double recv;
+};
+
+class Database {
+public:
+    bool Open();
+    void Close();
+    bool Ready() const { return db != nullptr; }
+    std::wstring Status() const { return status; }
+    bool Add(const std::wstring& name, int year, int month, int day, double sent, double recv, bool replace);
+    bool Totals(const std::wstring& name, int year, int month, int day, double& sent, double& recv);
+    std::vector<TrafficRow> Rows(const std::wstring& name, bool byMonth);
+    std::vector<TrafficRow> AllRows();
+    bool Clear();
+    bool Begin();
+    bool Commit();
+
+private:
+    bool Exec(const char* sql);
+    int InterfaceId(const std::wstring& name, bool create);
+    struct sqlite3* db = nullptr;
+    std::wstring path;
+    std::wstring status;
+};
+
+Database& AppDatabase();
+void FlushTraffic();
+void PendingTraffic(double& sent, double& recv);
+
 class Monitor {
 public:
     bool Sample();
@@ -97,6 +132,9 @@ public:
     double RecvRate() const { return recvRate; }
     double SessionSent() const { return sessionSent; }
     double SessionRecv() const { return sessionRecv; }
+    double DeltaSent() const { return deltaSent; }
+    double DeltaRecv() const { return deltaRecv; }
+    const std::wstring& Name() const { return name; }
 
 private:
     bool Find(DWORD& index);
@@ -110,7 +148,11 @@ private:
     double recvRate = 0;
     double sessionSent = 0;
     double sessionRecv = 0;
+    double deltaSent = 0;
+    double deltaRecv = 0;
 };
+
+Monitor& AppMonitor();
 
 struct Unit {
     const wchar_t* name;
@@ -118,6 +160,13 @@ struct Unit {
 };
 
 extern const Unit kUnits[10];
+
+struct Language {
+    const wchar_t* code;
+    const wchar_t* name;
+};
+
+extern const Language kLanguages[5];
 
 enum Command {
     CmdInfo = 8001,
@@ -143,6 +192,16 @@ void ResetSession();
 void CloseToolbar();
 void ShowInfo(HWND owner);
 void ShowConfiguration(HWND owner);
+void ShowTraffic(HWND owner);
+void ShowConnections(HWND owner);
+void ShowImport(HWND owner);
+void ShowExport(HWND owner);
+void ShowWelcome(HWND owner);
+bool ClearDatabase(HWND owner);
+void ShowTooltip(HWND band, bool show);
+void UpdateTooltip();
+std::wstring FormatBytes(double bytes, int unit);
+std::wstring DatabaseStatus();
 void OpenUrl(const wchar_t* com, const wchar_t* de);
 void PrepareLinks(HWND dialog, const int* ids, int count);
 INT_PTR LinkMessage(HWND dialog, UINT message, WPARAM wparam, LPARAM lparam);

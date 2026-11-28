@@ -5,20 +5,15 @@
 #include <shlwapi.h>
 #include <cstdio>
 
-namespace {
-
-struct Language {
-    const wchar_t* code;
-    const wchar_t* name;
-};
-
-const Language kLanguages[] = {
+const Language kLanguages[5] = {
     {L"en-us", L"English"},
     {L"de-de", L"Deutsch"},
     {L"it-it", L"Italiano"},
     {L"ru-ru", L"\x0420\x0443\x0441\x0441\x043a\x0438\x0439"},
     {L"es-es", L"Espa\x00f1ol"},
 };
+
+namespace {
 
 const int kDelays[] = {0, 100, 250, 500, 750, 1000, 1500, 2000, 3000, 5000};
 
@@ -256,9 +251,9 @@ INT_PTR CALLBACK DatabaseProc(HWND dialog, UINT message, WPARAM wparam, LPARAM l
         SetDlgItemTextW(dialog, 4303, settings.Text(TrafficDatabase).c_str());
         SetIconButton(dialog, 4304, 103);
         ShowDatabaseStatus(dialog, settings.Text(TrafficDatabase));
+        SetDlgItemTextW(dialog, 4306, DatabaseStatus().c_str());
         static const int links[] = {4309, 4310, 4311, 4312, 4313};
         PrepareLinks(dialog, links, 5);
-        for (int id : {4309, 4310, 4311}) EnableWindow(GetDlgItem(dialog, id), FALSE);
         return TRUE;
     }
     case WM_COMMAND:
@@ -282,6 +277,15 @@ INT_PTR CALLBACK DatabaseProc(HWND dialog, UINT message, WPARAM wparam, LPARAM l
             }
             break;
         }
+        case 4309:
+            if (HIWORD(wparam) == STN_CLICKED) ShowImport(dialog);
+            break;
+        case 4310:
+            if (HIWORD(wparam) == STN_CLICKED) ShowExport(dialog);
+            break;
+        case 4311:
+            if (HIWORD(wparam) == STN_CLICKED && ClearDatabase(dialog)) ShowDatabaseStatus(dialog, AppSettings().Text(TrafficDatabase));
+            break;
         case 4312:
             if (HIWORD(wparam) == STN_CLICKED) ResetSession();
             break;
