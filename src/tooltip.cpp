@@ -1,5 +1,6 @@
 #include "nsm.h"
 #include <cstdio>
+#include <cmath>
 
 namespace {
 
@@ -10,9 +11,11 @@ bool g_rounded = false;
 POINT g_anchor = {0, 0};
 SIZE g_shown = {0, 0};
 
+const int kColumns = 5;
+
 struct Content {
     std::wstring title;
-    std::wstring rows[4][3];
+    std::wstring rows[3][kColumns];
     int rowCount = 0;
     std::wstring footer;
 };
@@ -51,9 +54,17 @@ std::wstring Uptime() {
     return text;
 }
 
-std::wstring Heading(UINT id) {
-    std::wstring text = Str(id);
-    while (!text.empty() && (text.back() == L':' || text.back() == L' ')) text.pop_back();
+std::wstring Rate(double bytes) {
+    const Unit& unit = kUnits[AppSettings().Int(CoreBitrate)];
+    wchar_t text[64];
+    swprintf(text, 64, L"%.2f %ls", bytes * unit.factor, unit.name);
+    return text;
+}
+
+std::wstring Amount(double bytes, bool giga) {
+    wchar_t text[64];
+    if (giga) swprintf(text, 64, L"%.2f", bytes / 1073741824.0);
+    else swprintf(text, 64, L"%.0f", floor(bytes / 1048576.0));
     return text;
 }
 
@@ -62,39 +73,35 @@ void Build() {
     Monitor& monitor = AppMonitor();
     Content content;
     content.title = monitor.Ready() && !monitor.Name().empty() ? monitor.Name() : L"NetSpeedMonitor";
-    int unit = settings.Int(TooltipUnit) ? 3 : 2;
+    bool giga = settings.Int(TooltipUnit) == 1;
     if (settings.Int(CoreMonitoring) != 1) {
         content.footer = Str(6207);
     } else if (!monitor.Ready()) {
         content.footer = Str(6208);
     } else {
-        content.rows[0][1] = Heading(6200);
-        content.rows[0][2] = Heading(6201);
-        content.rowCount = 1;
         SYSTEMTIME now;
         GetLocalTime(&now);
-        double pendingSent = 0;
-        double pendingRecv = 0;
-        PendingTraffic(pendingSent, pendingRecv);
+        double pending[2] = {0, 0};
+        PendingTraffic(pending[0], pending[1]);
+        double month[2] = {0, 0};
+        double today[2] = {0, 0};
         bool logging = settings.Int(TrafficEnable) == 1;
-        if (logging) {
-            double sent = 0;
-            double recv = 0;
-            if (AppDatabase().Totals(monitor.Name(), now.wYear, now.wMonth, now.wDay, sent, recv)) {
-                content.rows[1][0] = Str(6203);
-                content.rows[1][1] = FormatBytes(sent + pendingSent, unit);
-                content.rows[1][2] = FormatBytes(recv + pendingRecv, unit);
-                AppDatabase().Totals(monitor.Name(), now.wYear, now.wMonth, 0, sent, recv);
-                content.rows[2][0] = Str(6202);
-                content.rows[2][1] = FormatBytes(sent + pendingSent, unit);
-                content.rows[2][2] = FormatBytes(recv + pendingRecv, unit);
-                content.rowCount = 3;
-            }
+        bool stored = logging && AppDatabase().Totals(monitor.Name(), now.wYear, now.wMonth, 0, month[0], month[1]);
+        stored = stored && AppDatabase().Totals(monitor.Name(), now.wYear, now.wMonth, now.wDay, today[0], today[1]);
+        double rate[2] = {monitor.SentRate(), monitor.RecvRate()};
+        double session[2] = {monitor.SessionSent(), monitor.SessionRecv()};
+        content.rows[0][0] = giga ? L"GB" : L"MB";
+        content.rows[0][2] = Str(6202);
+        content.rows[0][3] = Str(6203);
+        content.rows[0][4] = Str(6204);
+        for (int r = 0; r < 2; ++r) {
+            content.rows[r + 1][0] = Str(6200 + r);
+            content.rows[r + 1][1] = Rate(rate[r]);
+            content.rows[r + 1][2] = stored ? Amount(month[r] + pending[r], giga) : L"-";
+            content.rows[r + 1][3] = stored ? Amount(today[r] + pending[r], giga) : L"-";
+            content.rows[r + 1][4] = Amount(session[r], giga);
         }
-        content.rows[content.rowCount][0] = Str(6204);
-        content.rows[content.rowCount][1] = FormatBytes(monitor.SessionSent(), unit);
-        content.rows[content.rowCount][2] = FormatBytes(monitor.SessionRecv(), unit);
-        content.rowCount++;
+        content.rowCount = 3;
         content.footer = logging && !AppDatabase().Ready() ? Str(6206) : Uptime();
     }
     g_content = content;
@@ -112,7 +119,7 @@ struct Metrics {
     int gap;
     int space;
     int line;
-    int column[3];
+    int column[kColumns];
     int content;
     SIZE total;
 };
@@ -133,13 +140,15 @@ Metrics Measure(HDC dc, HFONT normal, HFONT bold) {
     TEXTMETRICW text = {};
     GetTextMetricsW(dc, &text);
     out.line = text.tmHeight + Scale(dc, 1);
-    for (int c = 0; c < 3; ++c) {
+    int table = 0;
+    for (int c = 0; c < kColumns; ++c) {
         for (int r = 0; r < g_content.rowCount; ++r) {
             int width = TextSize(dc, g_content.rows[r][c]).cx;
             if (width > out.column[c]) out.column[c] = width;
         }
+        table += out.column[c] + (c ? out.gap : 0);
     }
-    int table = g_content.rowCount ? out.column[0] + out.column[1] + out.column[2] + 2 * out.gap : 0;
+    if (!g_content.rowCount) table = 0;
     int footer = g_content.footer.empty() ? 0 : TextSize(dc, g_content.footer).cx;
     int cap = Scale(dc, 300);
     out.content = table > footer ? table : footer;
@@ -194,17 +203,18 @@ void Paint(HWND hwnd, HDC dc) {
         y += metrics.space;
         Rule(dc, left, right, y, dark);
         y += 1 + metrics.space;
-        int last = right;
-        int second = last - metrics.column[2] - metrics.gap;
+        int edge[kColumns];
+        edge[kColumns - 1] = right;
+        for (int c = kColumns - 2; c > 0; --c) edge[c] = edge[c + 1] - metrics.column[c + 1] - metrics.gap;
         for (int r = 0; r < g_content.rowCount; ++r) {
-            RECT label = {left, y, left + metrics.column[0], y + metrics.line};
-            RECT sent = {second - metrics.column[1], y, second, y + metrics.line};
-            RECT recv = {last - metrics.column[2], y, last, y + metrics.line};
             SetTextColor(dc, dim);
+            RECT label = {left, y, left + metrics.column[0], y + metrics.line};
             DrawTextW(dc, g_content.rows[r][0].c_str(), -1, &label, DT_SINGLELINE | DT_VCENTER | DT_LEFT | DT_NOPREFIX);
             SetTextColor(dc, r == 0 ? dim : text);
-            DrawTextW(dc, g_content.rows[r][1].c_str(), -1, &sent, DT_SINGLELINE | DT_VCENTER | DT_RIGHT | DT_NOPREFIX);
-            DrawTextW(dc, g_content.rows[r][2].c_str(), -1, &recv, DT_SINGLELINE | DT_VCENTER | DT_RIGHT | DT_NOPREFIX);
+            for (int c = 1; c < kColumns; ++c) {
+                RECT cell = {edge[c] - metrics.column[c], y, edge[c], y + metrics.line};
+                DrawTextW(dc, g_content.rows[r][c].c_str(), -1, &cell, DT_SINGLELINE | DT_VCENTER | DT_RIGHT | DT_NOPREFIX);
+            }
             y += metrics.line;
         }
     }

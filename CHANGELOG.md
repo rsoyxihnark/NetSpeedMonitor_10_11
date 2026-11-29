@@ -1,5 +1,19 @@
 # Changelog
 
+## 3.0.3
+
+- Fixed the toolbar Tooltip no longer showing the current Sent and Recv speeds next to Month, Today and Session
+- Fixed Data Traffic no longer grouping days under their month and months under their year
+- Fixed Data Traffic and Connections no longer sorting when a column header is clicked
+- Fixed Connections no longer showing the icon of each process
+- Fixed Connections refreshing every two seconds instead of every second
+- Fixed the toolbar menu no longer showing Info in bold and the icons next to Data Traffic and Connections
+- Fixed Data Traffic staying clickable in the toolbar menu while Traffic Logging is turned off
+- Fixed Monitoring On and Monitoring Off showing a dot instead of a check mark in the toolbar menu
+- Fixed Configuration Reset closing the Configuration window instead of showing the default values in it
+- Fixed Configuration Reset not bringing back the question asked before closing the toolbar
+- Fixed Add description row in the Export Wizard writing different column names than earlier versions of NetSpeedMonitor
+
 ## 3.0.2
 
 - Fixed the Double Click action Change Network Interface Status doing nothing instead of turning the network interface off and on

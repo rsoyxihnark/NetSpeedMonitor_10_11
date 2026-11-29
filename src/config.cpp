@@ -19,10 +19,17 @@ namespace {
 
 const int kDelays[] = {0, 100, 250, 500, 750, 1000, 1500, 2000, 3000, 5000};
 
+const UINT kReload = WM_APP + 20;
+const int kDatabaseLinks[] = {4309, 4310, 4311, 4312, 4313};
+const int kTooltipLinks[] = {4404, 4405};
 HWND g_sheet = nullptr;
 bool g_loading = false;
 COLORREF g_color = 0;
 COLORREF g_custom[16];
+
+void Clear(HWND dialog, int id) {
+    SendDlgItemMessageW(dialog, id, CB_RESETCONTENT, 0, 0);
+}
 
 void Changed(HWND page) {
     PropSheet_Changed(GetParent(page), page);
@@ -98,18 +105,24 @@ INT_PTR CALLBACK GeneralProc(HWND dialog, UINT message, WPARAM wparam, LPARAM lp
     Settings& settings = AppSettings();
     switch (message) {
     case WM_INITDIALOG:
-        FillAdapters(dialog, settings.Text(CoreInterface));
         SetIconButton(dialog, 4104, 106);
         SetIconButton(dialog, 4113, 101);
+        [[fallthrough]];
+    case kReload:
+        FillAdapters(dialog, settings.Text(CoreInterface));
+        Clear(dialog, 4106);
         for (int i = 0; i < 10; ++i) AddItem(dialog, 4106, kUnits[i].name, i);
         SelectData(dialog, 4106, settings.Int(CoreBitrate));
+        Clear(dialog, 4108);
         for (int i = 0; i < 4; ++i) AddItem(dialog, 4108, std::to_wstring(i), i);
         SelectData(dialog, 4108, settings.Int(CorePrecision));
         Check(dialog, 4109, settings.Int(CoreMonitoring) == 1);
+        Clear(dialog, 4112);
         for (int i = 0; i < 5; ++i) AddItem(dialog, 4112, kLanguages[i].name, i);
         for (int i = 0; i < 5; ++i) {
             if (settings.Text(CoreLanguage) == kLanguages[i].code) SelectData(dialog, 4112, i);
         }
+        Clear(dialog, 4115);
         for (int i = 0; i < 17; ++i) AddItem(dialog, 4115, Str(6301 + i), i);
         SelectData(dialog, 4115, settings.Int(CoreDoubleClick));
         return TRUE;
@@ -151,39 +164,50 @@ INT_PTR CALLBACK LayoutProc(HWND dialog, UINT message, WPARAM wparam, LPARAM lpa
     if (dark) return dark;
     Settings& settings = AppSettings();
     switch (message) {
-    case WM_INITDIALOG: {
+    case WM_INITDIALOG:
+        SendDlgItemMessageW(dialog, 4220, EM_LIMITTEXT, 16, 0);
+        SendDlgItemMessageW(dialog, 4222, EM_LIMITTEXT, 16, 0);
+        SetWindowLongPtrW(GetDlgItem(dialog, 4204), GWL_STYLE, GetWindowLongPtrW(GetDlgItem(dialog, 4204), GWL_STYLE) | SS_NOTIFY);
+        [[fallthrough]];
+    case kReload: {
         g_loading = true;
-        HDC dc = GetDC(dialog);
-        LOGFONTW query = {};
-        query.lfCharSet = DEFAULT_CHARSET;
-        EnumFontFamiliesExW(dc, &query, AddFont, (LPARAM)GetDlgItem(dialog, 4201), 0);
-        ReleaseDC(dialog, dc);
+        if (!SendDlgItemMessageW(dialog, 4201, CB_GETCOUNT, 0, 0)) {
+            HDC dc = GetDC(dialog);
+            LOGFONTW query = {};
+            query.lfCharSet = DEFAULT_CHARSET;
+            EnumFontFamiliesExW(dc, &query, AddFont, (LPARAM)GetDlgItem(dialog, 4201), 0);
+            ReleaseDC(dialog, dc);
+        }
         if (SendDlgItemMessageW(dialog, 4201, CB_FINDSTRINGEXACT, (WPARAM)-1, (LPARAM)settings.Text(LayoutFont).c_str()) == CB_ERR) SendDlgItemMessageW(dialog, 4201, CB_ADDSTRING, 0, (LPARAM)settings.Text(LayoutFont).c_str());
         SendDlgItemMessageW(dialog, 4201, CB_SETCURSEL, SendDlgItemMessageW(dialog, 4201, CB_FINDSTRINGEXACT, (WPARAM)-1, (LPARAM)settings.Text(LayoutFont).c_str()), 0);
+        Clear(dialog, 4202);
         for (int size = 6; size <= 30; ++size) AddItem(dialog, 4202, std::to_wstring(size), size);
         SelectData(dialog, 4202, settings.Int(LayoutSize));
+        Clear(dialog, 4203);
         for (int i = 0; i < 4; ++i) AddItem(dialog, 4203, Str(6401 + i), i);
         SelectData(dialog, 4203, settings.Int(LayoutQuality));
         g_color = (COLORREF)settings.Int(LayoutColor);
+        InvalidateRect(GetDlgItem(dialog, 4204), nullptr, TRUE);
+        Clear(dialog, 4206);
         for (int glow = 0; glow <= 50; ++glow) AddItem(dialog, 4206, std::to_wstring(glow), glow);
         SelectData(dialog, 4206, settings.Int(LayoutGlow));
         EnableWindow(GetDlgItem(dialog, 4206), IsThemeActive());
         EnableWindow(GetDlgItem(dialog, 4205), IsThemeActive());
         Check(dialog, 4207, settings.Int(LayoutBold) == 1);
+        Clear(dialog, 4210);
         for (int i = 0; i < 3; ++i) AddItem(dialog, 4210, Str(6405 + i), i);
         SelectData(dialog, 4210, settings.Int(LayoutPosHor));
+        Clear(dialog, 4212);
         for (int i = 0; i < 3; ++i) AddItem(dialog, 4212, Str(6408 + i), i);
         SelectData(dialog, 4212, settings.Int(LayoutPosVer));
+        Clear(dialog, 4214);
         for (int width = 4; width <= 10; ++width) AddItem(dialog, 4214, std::to_wstring(width), width);
         SelectData(dialog, 4214, settings.Int(LayoutValueWidth));
         Check(dialog, 4216, settings.Int(LayoutBitrate) == 1);
         Check(dialog, 4217, settings.Int(LayoutChangeOrder) == 1);
         Check(dialog, 4218, settings.Int(LayoutAlignment) == 1);
-        SendDlgItemMessageW(dialog, 4220, EM_LIMITTEXT, 16, 0);
-        SendDlgItemMessageW(dialog, 4222, EM_LIMITTEXT, 16, 0);
         SetDlgItemTextW(dialog, 4220, settings.Text(LayoutTextRecv).c_str());
         SetDlgItemTextW(dialog, 4222, settings.Text(LayoutTextSent).c_str());
-        SetWindowLongPtrW(GetDlgItem(dialog, 4204), GWL_STYLE, GetWindowLongPtrW(GetDlgItem(dialog, 4204), GWL_STYLE) | SS_NOTIFY);
         g_loading = false;
         return TRUE;
     }
@@ -257,16 +281,16 @@ INT_PTR CALLBACK DatabaseProc(HWND dialog, UINT message, WPARAM wparam, LPARAM l
     if (dark) return dark;
     Settings& settings = AppSettings();
     switch (message) {
-    case WM_INITDIALOG: {
+    case WM_INITDIALOG:
+        SetIconButton(dialog, 4304, 103);
+        PrepareLinks(dialog, kDatabaseLinks, 5);
+        [[fallthrough]];
+    case kReload:
         Check(dialog, 4301, settings.Int(TrafficEnable) == 1);
         SetDlgItemTextW(dialog, 4303, settings.Text(TrafficDatabase).c_str());
-        SetIconButton(dialog, 4304, 103);
         ShowDatabaseStatus(dialog, settings.Text(TrafficDatabase));
         SetDlgItemTextW(dialog, 4306, DatabaseStatus().c_str());
-        static const int links[] = {4309, 4310, 4311, 4312, 4313};
-        PrepareLinks(dialog, links, 5);
         return TRUE;
-    }
     case WM_COMMAND:
         switch (LOWORD(wparam)) {
         case 4301: Changed(dialog); break;
@@ -324,8 +348,12 @@ INT_PTR CALLBACK TooltipProc(HWND dialog, UINT message, WPARAM wparam, LPARAM lp
     if (dark) return dark;
     Settings& settings = AppSettings();
     switch (message) {
-    case WM_INITDIALOG: {
+    case WM_INITDIALOG:
+        PrepareLinks(dialog, kTooltipLinks, 2);
+        [[fallthrough]];
+    case kReload: {
         Check(dialog, 4401, settings.Int(TooltipEnable) == 1);
+        Clear(dialog, 4403);
         bool found = false;
         for (int delay : kDelays) {
             AddItem(dialog, 4403, std::to_wstring(delay), delay);
@@ -333,11 +361,10 @@ INT_PTR CALLBACK TooltipProc(HWND dialog, UINT message, WPARAM wparam, LPARAM lp
         }
         if (!found) AddItem(dialog, 4403, std::to_wstring(settings.Int(TooltipDelay)), settings.Int(TooltipDelay));
         SelectData(dialog, 4403, settings.Int(TooltipDelay));
+        Clear(dialog, 4407);
         AddItem(dialog, 4407, L"MB", 0);
         AddItem(dialog, 4407, L"GB", 1);
         SelectData(dialog, 4407, settings.Int(TooltipUnit));
-        static const int links[] = {4404, 4405};
-        PrepareLinks(dialog, links, 2);
         return TRUE;
     }
     case WM_COMMAND:
@@ -373,9 +400,17 @@ INT_PTR CALLBACK AdvancedProc(HWND dialog, UINT message, WPARAM wparam, LPARAM l
         if (LOWORD(wparam) == 4502 && ShowMessage(dialog, 6010, MB_YESNO | MB_ICONQUESTION) == IDYES) {
             AppSettings().Reset();
             AppSettings().Save();
+            ForgetCloseQuestion();
             RefreshBand();
             ShowMessage(dialog, 6011, MB_OK | MB_ICONINFORMATION);
-            PropSheet_PressButton(GetParent(dialog), PSBTN_CANCEL);
+            HWND sheet = GetParent(dialog);
+            for (int i = 0; i < 5; ++i) {
+                HWND page = PropSheet_IndexToHwnd(sheet, i);
+                if (!page) continue;
+                SendMessageW(page, kReload, 0, 0);
+                PropSheet_Changed(sheet, page);
+            }
+            PostMessageW(sheet, PSM_PRESSBUTTON, PSBTN_APPLYNOW, 0);
         }
         return TRUE;
     default:

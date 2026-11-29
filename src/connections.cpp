@@ -3,6 +3,7 @@
 #include <iphlpapi.h>
 #include "nsm.h"
 #include <commctrl.h>
+#include <shellapi.h>
 #include <windowsx.h>
 #include <cstdio>
 #include <map>
@@ -27,6 +28,46 @@ struct Entry {
 };
 
 std::vector<Entry> g_entries;
+ListSort g_connectionsSort;
+HIMAGELIST g_images = nullptr;
+std::map<std::wstring, int> g_icons;
+
+HIMAGELIST CreateImages() {
+    typedef HIMAGELIST(WINAPI * Create)(int, int, UINT, int, int);
+    typedef int(WINAPI * Replace)(HIMAGELIST, int, HICON);
+    Create create = (Create)(void*)ComctlProc("ImageList_Create");
+    Replace replace = (Replace)(void*)ComctlProc("ImageList_ReplaceIcon");
+    if (!create || !replace) return nullptr;
+    HIMAGELIST images = create(GetSystemMetrics(SM_CXSMICON), GetSystemMetrics(SM_CYSMICON), ILC_COLOR32 | ILC_MASK, 16, 16);
+    if (images) replace(images, -1, LoadUiIcon(108, 16));
+    return images;
+}
+
+int IconIndex(const std::wstring& path) {
+    if (!g_images || path.empty()) return 0;
+    auto found = g_icons.find(path);
+    if (found != g_icons.end()) return found->second;
+    int index = 0;
+    SHFILEINFOW info = {};
+    if (SHGetFileInfoW(path.c_str(), 0, &info, sizeof(info), SHGFI_ICON | SHGFI_SMALLICON | SHGFI_SHELLICONSIZE) && info.hIcon) {
+        typedef int(WINAPI * Replace)(HIMAGELIST, int, HICON);
+        Replace replace = (Replace)(void*)ComctlProc("ImageList_ReplaceIcon");
+        int added = replace ? replace(g_images, -1, info.hIcon) : -1;
+        if (added >= 0) index = added;
+        DestroyIcon(info.hIcon);
+    }
+    g_icons[path] = index;
+    return index;
+}
+
+int EntryAt(HWND list, int item) {
+    if (item < 0) return -1;
+    LVITEMW row = {};
+    row.mask = LVIF_PARAM;
+    row.iItem = item;
+    if (!ListView_GetItem(list, &row) || row.lParam < 0 || row.lParam >= (LPARAM)g_entries.size()) return -1;
+    return (int)row.lParam;
+}
 
 const wchar_t* TcpState(DWORD state) {
     switch (state) {
@@ -157,9 +198,9 @@ void Collect(HWND dialog) {
 
 void Fill(HWND dialog) {
     HWND list = GetDlgItem(dialog, 4906);
-    int selected = ListView_GetNextItem(list, -1, LVNI_SELECTED);
+    int selected = EntryAt(list, ListView_GetNextItem(list, -1, LVNI_SELECTED));
     std::wstring key;
-    if (selected >= 0 && selected < (int)g_entries.size()) key = std::to_wstring(g_entries[selected].pid) + g_entries[selected].local + g_entries[selected].remote;
+    if (selected >= 0) key = std::to_wstring(g_entries[selected].pid) + g_entries[selected].local + g_entries[selected].remote;
     int top = ListView_GetTopIndex(list);
     Collect(dialog);
     SendMessageW(list, WM_SETREDRAW, FALSE, 0);
@@ -168,8 +209,10 @@ void Fill(HWND dialog) {
         const Entry& entry = g_entries[i];
         std::wstring pid = std::to_wstring(entry.pid);
         LVITEMW item = {};
-        item.mask = LVIF_TEXT;
+        item.mask = LVIF_TEXT | LVIF_PARAM | LVIF_IMAGE;
         item.iItem = (int)i;
+        item.lParam = (LPARAM)i;
+        item.iImage = IconIndex(entry.path);
         item.pszText = (LPWSTR)entry.process.c_str();
         ListView_InsertItem(list, &item);
         ListView_SetItemText(list, (int)i, 1, (LPWSTR)pid.c_str());
@@ -178,6 +221,7 @@ void Fill(HWND dialog) {
         ListView_SetItemText(list, (int)i, 4, (LPWSTR)entry.state.c_str());
         if (!key.empty() && key == pid + entry.local + entry.remote) ListView_SetItemState(list, (int)i, LVIS_SELECTED | LVIS_FOCUSED, LVIS_SELECTED | LVIS_FOCUSED);
     }
+    SortList(list, g_connectionsSort, -1);
     if (top > 0 && top < (int)g_entries.size()) {
         RECT row;
         if (ListView_GetItemRect(list, 0, &row, LVIR_BOUNDS)) ListView_Scroll(list, 0, top * (row.bottom - row.top));
@@ -190,7 +234,7 @@ void Fill(HWND dialog) {
 void SetRefresh(HWND dialog, bool on) {
     AppSettings().SetInt(ConnectionsRefresh, on ? 1 : 0);
     SendDlgItemMessageW(dialog, 4905, BM_SETIMAGE, IMAGE_ICON, (LPARAM)LoadUiIcon(on ? 104 : 105, 16));
-    if (on) SetTimer(dialog, kRefresh, 2000, nullptr);
+    if (on) SetTimer(dialog, kRefresh, 1000, nullptr);
     else KillTimer(dialog, kRefresh);
 }
 
@@ -208,8 +252,9 @@ void Copy(HWND dialog, const std::wstring& text) {
 
 void ContextMenu(HWND dialog, POINT point) {
     HWND list = GetDlgItem(dialog, 4906);
-    int selected = ListView_GetNextItem(list, -1, LVNI_SELECTED);
-    if (selected < 0 || selected >= (int)g_entries.size()) return;
+    int item = ListView_GetNextItem(list, -1, LVNI_SELECTED);
+    int selected = EntryAt(list, item);
+    if (selected < 0) return;
     Entry entry = g_entries[selected];
     HMENU menu = LoadUiMenu(128);
     if (!menu) return;
@@ -218,7 +263,7 @@ void ContextMenu(HWND dialog, POINT point) {
     if (entry.pid <= 4) EnableMenuItem(popup, kKill, MF_BYCOMMAND | MF_GRAYED);
     if (point.x == -1 && point.y == -1) {
         RECT rect;
-        ListView_GetItemRect(list, selected, &rect, LVIR_LABEL);
+        ListView_GetItemRect(list, item, &rect, LVIR_LABEL);
         point = {rect.left, rect.bottom};
         ClientToScreen(list, &point);
     }
@@ -243,12 +288,16 @@ INT_PTR CALLBACK ConnectionsProc(HWND dialog, UINT message, WPARAM wparam, LPARA
     switch (message) {
     case WM_INITDIALOG: {
         g_connections = dialog;
+        g_connectionsSort = ListSort();
+        g_icons.clear();
         SendMessageW(dialog, WM_SETICON, ICON_SMALL, (LPARAM)LoadUiIcon(101, 16));
         SendMessageW(dialog, WM_SETICON, ICON_BIG, (LPARAM)LoadUiIcon(101, 32));
         SetWindowTextW(dialog, L"NetSpeedMonitor");
         CenterWindow(dialog);
         HWND list = GetDlgItem(dialog, 4906);
         ListView_SetExtendedListViewStyle(list, LVS_EX_FULLROWSELECT | LVS_EX_DOUBLEBUFFER);
+        g_images = CreateImages();
+        if (g_images) ListView_SetImageList(list, g_images, LVSIL_SMALL);
         RECT rect;
         GetClientRect(list, &rect);
         int width = rect.right - GetSystemMetrics(SM_CXVSCROLL);
@@ -295,10 +344,20 @@ INT_PTR CALLBACK ConnectionsProc(HWND dialog, UINT message, WPARAM wparam, LPARA
             break;
         }
         return TRUE;
+    case WM_NOTIFY: {
+        NMHDR* header = (NMHDR*)lparam;
+        if (header->idFrom == 4906 && header->code == LVN_COLUMNCLICK) {
+            SortList(header->hwndFrom, g_connectionsSort, ((NMLISTVIEW*)lparam)->iSubItem);
+            return TRUE;
+        }
+        break;
+    }
     case WM_DESTROY:
         KillTimer(dialog, kRefresh);
         settings.Save();
         g_connections = nullptr;
+        g_images = nullptr;
+        g_icons.clear();
         break;
     }
     return FALSE;

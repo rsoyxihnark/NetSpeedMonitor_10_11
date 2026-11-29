@@ -150,6 +150,13 @@ void ShowInfo(HWND owner) {
     open = false;
 }
 
+void ForgetCloseQuestion() {
+    HKEY key = nullptr;
+    if (RegOpenKeyExW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\DontShowMeThisDialogAgain", 0, KEY_SET_VALUE, &key) != ERROR_SUCCESS) return;
+    RegDeleteValueW(key, kCloseCheck);
+    RegCloseKey(key);
+}
+
 void RunCommand(HWND, int command) {
     switch (command) {
     case CmdInfo: ShowInfo(nullptr); break;

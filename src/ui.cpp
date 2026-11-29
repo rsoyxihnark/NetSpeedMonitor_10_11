@@ -1,6 +1,7 @@
 #include "nsm.h"
 #include <shellapi.h>
 #include <commctrl.h>
+#include <cwchar>
 
 const wchar_t kWebsiteCom[] = L"http://www.floriangilles.com/software/netspeedmonitor";
 const wchar_t kWebsiteDe[] = L"http://www.floriangilles.de/software/netspeedmonitor";
@@ -37,6 +38,70 @@ struct Link {
 
 const wchar_t kLinkProp[] = L"NetSpeedMonitorLink";
 
+struct SortContext {
+    HWND list;
+    const ListSort* sort;
+};
+
+LPARAM ItemKey(HWND list, int index) {
+    LVITEMW item = {};
+    item.mask = LVIF_PARAM;
+    item.iItem = index;
+    ListView_GetItem(list, &item);
+    return item.lParam;
+}
+
+bool Number(const wchar_t* text, double& value) {
+    wchar_t* end = nullptr;
+    value = wcstod(text, &end);
+    return end != text && (*end == 0 || *end == L' ');
+}
+
+int CALLBACK CompareItems(LPARAM first, LPARAM second, LPARAM data) {
+    const SortContext* context = (const SortContext*)data;
+    int column = context->sort->column;
+    int result = 0;
+    if (column == 0 && context->sort->keyed) {
+        LPARAM a = ItemKey(context->list, (int)first);
+        LPARAM b = ItemKey(context->list, (int)second);
+        result = a < b ? -1 : a > b ? 1 : 0;
+    } else {
+        wchar_t a[260] = L"";
+        wchar_t b[260] = L"";
+        ListView_GetItemText(context->list, (int)first, column, a, 260);
+        ListView_GetItemText(context->list, (int)second, column, b, 260);
+        double x = 0;
+        double y = 0;
+        if (Number(a, x) && Number(b, y)) result = x < y ? -1 : x > y ? 1 : 0;
+        else result = CompareStringW(LOCALE_USER_DEFAULT, NORM_IGNORECASE, a, -1, b, -1) - CSTR_EQUAL;
+    }
+    return context->sort->descending ? -result : result;
+}
+
+}
+
+void SortList(HWND list, ListSort& sort, int clicked) {
+    if (clicked >= 0) {
+        if (sort.column == clicked) {
+            sort.descending = !sort.descending;
+        } else {
+            sort.column = clicked;
+            sort.descending = false;
+        }
+    }
+    HWND header = ListView_GetHeader(list);
+    int count = header ? Header_GetItemCount(header) : 0;
+    for (int i = 0; i < count; ++i) {
+        HDITEMW item = {};
+        item.mask = HDI_FORMAT;
+        Header_GetItem(header, i, &item);
+        item.fmt &= ~(HDF_SORTUP | HDF_SORTDOWN);
+        if (i == sort.column) item.fmt |= sort.descending ? HDF_SORTDOWN : HDF_SORTUP;
+        Header_SetItem(header, i, &item);
+    }
+    if (sort.column < 0) return;
+    SortContext context = {list, &sort};
+    ListView_SortItemsEx(list, CompareItems, (LPARAM)&context);
 }
 
 LANGID UiLanguage() {

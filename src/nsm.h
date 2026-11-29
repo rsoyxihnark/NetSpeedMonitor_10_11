@@ -191,6 +191,7 @@ void RunDoubleClick(HWND owner);
 void RefreshBand();
 void ResetSession();
 void CloseToolbar();
+void ForgetCloseQuestion();
 void ShowInfo(HWND owner);
 void ShowConfiguration(HWND owner);
 void ShowTraffic(HWND owner);
@@ -218,6 +219,16 @@ private:
 };
 
 bool DarkModeActive();
+FARPROC ComctlProc(const char* name);
+bool DarkGroupDraw(HWND dialog, LPARAM lparam);
+
+struct ListSort {
+    int column = -1;
+    bool descending = false;
+    bool keyed = false;
+};
+
+void SortList(HWND list, ListSort& sort, int clicked);
 void InitControls();
 void ApplyDark(HWND dialog);
 void ApplyDarkSheet(HWND sheet);

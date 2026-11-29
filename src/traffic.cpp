@@ -7,6 +7,7 @@
 namespace {
 
 HWND g_traffic = nullptr;
+ListSort g_trafficSort;
 
 void SetIcon(HWND dialog) {
     SendMessageW(dialog, WM_SETICON, ICON_SMALL, (LPARAM)LoadUiIcon(100, 16));
@@ -55,21 +56,45 @@ void FillList(HWND dialog) {
     ListView_DeleteAllItems(list);
     bool byMonth = IsDlgButtonChecked(dialog, 4610) == BST_CHECKED;
     int unit = (int)SendDlgItemMessageW(dialog, 4612, CB_GETCURSEL, 0, 0);
+    bool collapse = AppSettings().Int(TrafficCollapse) == 1;
+    ListView_RemoveAllGroups(list);
+    ListView_EnableGroupView(list, TRUE);
     int index = 0;
+    int group = 100;
+    int last = -1;
     for (const TrafficRow& row : AppDatabase().Rows(SelectedName(dialog, 4601), byMonth)) {
         std::wstring month = Str(6100 + (row.month >= 1 && row.month <= 12 ? row.month - 1 : 0));
+        int key = byMonth ? row.year : row.year * 100 + row.month;
+        if (key != last) {
+            last = key;
+            ++group;
+            wchar_t title[96];
+            if (byMonth) swprintf(title, 96, L"%d", row.year);
+            else swprintf(title, 96, L"%ls %d", month.c_str(), row.year);
+            LVGROUP header = {};
+            header.cbSize = sizeof(header);
+            header.mask = LVGF_HEADER | LVGF_GROUPID | LVGF_STATE;
+            header.pszHeader = title;
+            header.iGroupId = group;
+            header.stateMask = LVGS_COLLAPSIBLE | LVGS_COLLAPSED;
+            header.state = LVGS_COLLAPSIBLE | (collapse && group > 101 ? LVGS_COLLAPSED : 0);
+            ListView_InsertGroup(list, -1, &header);
+        }
         wchar_t date[96];
-        if (byMonth) swprintf(date, 96, L"%ls %d", month.c_str(), row.year);
-        else swprintf(date, 96, L"%02d. %ls %d", row.day, month.c_str(), row.year);
+        if (byMonth) swprintf(date, 96, L"%ls", month.c_str());
+        else swprintf(date, 96, L"%d", row.day);
         LVITEMW item = {};
-        item.mask = LVIF_TEXT;
+        item.mask = LVIF_TEXT | LVIF_GROUPID | LVIF_PARAM;
         item.iItem = index;
+        item.iGroupId = group;
+        item.lParam = row.year * 10000 + row.month * 100 + row.day;
         item.pszText = date;
         ListView_InsertItem(list, &item);
         std::wstring cells[3] = {FormatBytes(row.sent, unit), FormatBytes(row.recv, unit), FormatBytes(row.sent + row.recv, unit)};
         for (int c = 0; c < 3; ++c) ListView_SetItemText(list, index, c + 1, (LPWSTR)cells[c].c_str());
         ++index;
     }
+    SortList(list, g_trafficSort, -1);
     ListView_SetColumnWidth(list, 3, LVSCW_AUTOSIZE_USEHEADER);
     SendMessageW(list, WM_SETREDRAW, TRUE, 0);
     InvalidateRect(list, nullptr, TRUE);
@@ -85,6 +110,8 @@ INT_PTR CALLBACK TrafficProc(HWND dialog, UINT message, WPARAM wparam, LPARAM lp
     switch (message) {
     case WM_INITDIALOG: {
         g_traffic = dialog;
+        g_trafficSort = ListSort();
+        g_trafficSort.keyed = true;
         SetIcon(dialog);
         SendDlgItemMessageW(dialog, 4604, BM_SETIMAGE, IMAGE_ICON, (LPARAM)LoadUiIcon(106, 16));
         FillNames(dialog, 4601, settings.Text(CoreInterface));
@@ -147,6 +174,16 @@ INT_PTR CALLBACK TrafficProc(HWND dialog, UINT message, WPARAM wparam, LPARAM lp
             break;
         }
         return TRUE;
+    case WM_NOTIFY: {
+        NMHDR* header = (NMHDR*)lparam;
+        if (header->idFrom != 4607) break;
+        if (header->code == LVN_COLUMNCLICK) {
+            SortList(header->hwndFrom, g_trafficSort, ((NMLISTVIEW*)lparam)->iSubItem);
+            return TRUE;
+        }
+        if (DarkGroupDraw(dialog, lparam)) return TRUE;
+        break;
+    }
     case WM_DESTROY:
         g_traffic = nullptr;
         break;
@@ -261,7 +298,7 @@ void RunExport(HWND dialog) {
     FlushTraffic();
     std::vector<TrafficRow> rows = AppDatabase().AllRows();
     std::string out;
-    if (IsDlgButtonChecked(dialog, 4705) == BST_CHECKED) out += "\"Interface\",Year,Month,Day,Sent,Received\r\n";
+    if (IsDlgButtonChecked(dialog, 4705) == BST_CHECKED) out += "\"Interface\",\"Year\",\"Month\",\"Day\",\"Sent (Bytes)\",\"Recv (Bytes)\"\r\n";
     HWND progress = GetDlgItem(dialog, 4707);
     SendMessageW(progress, PBM_SETRANGE32, 0, (LPARAM)(rows.empty() ? 1 : rows.size()));
     int exported = 0;

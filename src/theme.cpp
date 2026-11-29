@@ -294,6 +294,27 @@ LRESULT CALLBACK ListProc(HWND window, UINT message, WPARAM wparam, LPARAM lpara
                 SetTextColor(draw->hdc, kText);
                 UINT align = (item.fmt & HDF_JUSTIFYMASK) == HDF_RIGHT ? DT_RIGHT : (item.fmt & HDF_JUSTIFYMASK) == HDF_CENTER ? DT_CENTER : DT_LEFT;
                 DrawTextW(draw->hdc, text, -1, &label, DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS | align);
+                if (item.fmt & (HDF_SORTUP | HDF_SORTDOWN)) {
+                    int middle = (draw->rc.left + draw->rc.right) / 2;
+                    int top = draw->rc.top + 1;
+                    POINT arrow[3];
+                    if (item.fmt & HDF_SORTUP) {
+                        arrow[0] = {middle - 4, top + 4};
+                        arrow[1] = {middle + 4, top + 4};
+                        arrow[2] = {middle, top};
+                    } else {
+                        arrow[0] = {middle - 4, top};
+                        arrow[1] = {middle + 4, top};
+                        arrow[2] = {middle, top + 4};
+                    }
+                    HBRUSH fill = CreateSolidBrush(kDim);
+                    HGDIOBJ oldBrush = SelectObject(draw->hdc, fill);
+                    HGDIOBJ oldPen = SelectObject(draw->hdc, GetStockObject(NULL_PEN));
+                    Polygon(draw->hdc, arrow, 3);
+                    SelectObject(draw->hdc, oldPen);
+                    SelectObject(draw->hdc, oldBrush);
+                    DeleteObject(fill);
+                }
                 return CDRF_SKIPDEFAULT;
             }
         }
@@ -341,6 +362,66 @@ void Theme(HWND child, bool dark) {
     }
 }
 
+}
+
+FARPROC ComctlProc(const char* name) {
+    return Comctl(name);
+}
+
+bool DarkGroupDraw(HWND dialog, LPARAM lparam) {
+    NMLVCUSTOMDRAW* draw = (NMLVCUSTOMDRAW*)lparam;
+    if (draw->nmcd.hdr.code != NM_CUSTOMDRAW || draw->nmcd.dwDrawStage != CDDS_PREPAINT || !DarkModeActive()) return false;
+    LRESULT result = CDRF_NOTIFYITEMDRAW;
+    if (draw->dwItemType == LVCDI_GROUP) {
+        HWND list = draw->nmcd.hdr.hwndFrom;
+        int id = (int)draw->nmcd.dwItemSpec;
+        RECT rect;
+        if (!ListView_GetGroupRect(list, id, LVGGR_HEADER, &rect)) return false;
+        wchar_t text[128] = L"";
+        LVGROUP group = {};
+        group.cbSize = sizeof(group);
+        group.mask = LVGF_HEADER | LVGF_STATE;
+        group.stateMask = LVGS_COLLAPSED;
+        group.pszHeader = text;
+        group.cchHeader = 128;
+        ListView_GetGroupInfo(list, id, &group);
+        HDC dc = draw->nmcd.hdc;
+        FillRect(dc, &rect, BackBrush());
+        SetBkMode(dc, TRANSPARENT);
+        SetTextColor(dc, kAccent);
+        RECT label = rect;
+        label.left += 8;
+        DrawTextW(dc, text, -1, &label, DT_SINGLELINE | DT_VCENTER | DT_LEFT | DT_NOPREFIX | DT_CALCRECT);
+        label.top = rect.top;
+        label.bottom = rect.bottom;
+        DrawTextW(dc, text, -1, &label, DT_SINGLELINE | DT_VCENTER | DT_LEFT | DT_NOPREFIX);
+        int middle = (rect.top + rect.bottom) / 2;
+        RECT rule = {label.right + 8, middle, rect.right - 24, middle + 1};
+        if (rule.right > rule.left) {
+            HBRUSH edge = CreateSolidBrush(kLine);
+            FillRect(dc, &rule, edge);
+            DeleteObject(edge);
+        }
+        int x = rect.right - 14;
+        POINT chevron[3];
+        if (group.state & LVGS_COLLAPSED) {
+            chevron[0] = {x - 4, middle - 2};
+            chevron[1] = {x, middle + 2};
+            chevron[2] = {x + 4, middle - 2};
+        } else {
+            chevron[0] = {x - 4, middle + 2};
+            chevron[1] = {x, middle - 2};
+            chevron[2] = {x + 4, middle + 2};
+        }
+        HPEN pen = CreatePen(PS_SOLID, 1, kDim);
+        HGDIOBJ oldPen = SelectObject(dc, pen);
+        Polyline(dc, chevron, 3);
+        SelectObject(dc, oldPen);
+        DeleteObject(pen);
+        result = CDRF_SKIPDEFAULT;
+    }
+    SetWindowLongPtrW(dialog, DWLP_MSGRESULT, result);
+    return true;
 }
 
 ThemeScope::ThemeScope() {

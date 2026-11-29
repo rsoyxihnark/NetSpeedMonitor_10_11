@@ -72,6 +72,49 @@ std::wstring ValueTemplate() {
     return out;
 }
 
+HBITMAP MenuBitmap(UINT icon) {
+    int size = GetSystemMetrics(SM_CXSMICON);
+    BITMAPINFO info = {};
+    info.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
+    info.bmiHeader.biWidth = size;
+    info.bmiHeader.biHeight = -size;
+    info.bmiHeader.biPlanes = 1;
+    info.bmiHeader.biBitCount = 32;
+    info.bmiHeader.biCompression = BI_RGB;
+    void* bits = nullptr;
+    HBITMAP bitmap = CreateDIBSection(nullptr, &info, DIB_RGB_COLORS, &bits, nullptr, 0);
+    if (!bitmap) return nullptr;
+    HDC dc = CreateCompatibleDC(nullptr);
+    HGDIOBJ old = SelectObject(dc, bitmap);
+    RECT rect = {0, 0, size, size};
+    BLENDFUNCTION blend = {AC_SRC_OVER, 0, 255, AC_SRC_ALPHA};
+    BP_PAINTPARAMS params = {};
+    params.cbSize = sizeof(params);
+    params.dwFlags = BPPF_ERASE;
+    params.pBlendFunction = &blend;
+    HDC paint = nullptr;
+    HPAINTBUFFER buffer = BeginBufferedPaint(dc, &rect, BPBF_DIB, &params, &paint);
+    if (buffer) {
+        DrawIconEx(paint, 0, 0, LoadUiIcon(icon, 16), size, size, 0, nullptr, DI_NORMAL);
+        EndBufferedPaint(buffer, TRUE);
+    }
+    SelectObject(dc, old);
+    DeleteDC(dc);
+    return bitmap;
+}
+
+void SetMenuBitmap(HMENU menu, UINT command, UINT icon) {
+    static HBITMAP bitmaps[2] = {};
+    int slot = icon == 109 ? 0 : 1;
+    if (!bitmaps[slot]) bitmaps[slot] = MenuBitmap(icon);
+    if (!bitmaps[slot]) return;
+    MENUITEMINFOW item = {};
+    item.cbSize = sizeof(item);
+    item.fMask = MIIM_BITMAP;
+    item.hbmpItem = bitmaps[slot];
+    SetMenuItemInfoW(menu, command, FALSE, &item);
+}
+
 HFONT CreateBandFont(HDC dc) {
     Settings& settings = AppSettings();
     LOGFONTW font = {};
@@ -369,12 +412,23 @@ private:
         HMENU menu = LoadUiMenu(129);
         if (!menu) return;
         HMENU popup = GetSubMenu(menu, 0);
+        MENUINFO style = {};
+        style.cbSize = sizeof(style);
+        style.fMask = MIM_STYLE;
+        GetMenuInfo(popup, &style);
+        style.dwStyle |= MNS_CHECKORBMP;
+        SetMenuInfo(popup, &style);
+        SetMenuDefaultItem(popup, CmdInfo, FALSE);
+        SetMenuBitmap(popup, CmdDataTraffic, 109);
+        SetMenuBitmap(popup, CmdConnections, 101);
         bool on = AppSettings().Int(CoreMonitoring) == 1;
-        CheckMenuRadioItem(popup, CmdMonitoringOn, CmdMonitoringOff, on ? CmdMonitoringOn : CmdMonitoringOff, MF_BYCOMMAND);
+        CheckMenuItem(popup, on ? CmdMonitoringOn : CmdMonitoringOff, MF_BYCOMMAND | MF_CHECKED);
+        if (AppSettings().Int(TrafficEnable) != 1) EnableMenuItem(popup, CmdDataTraffic, MF_BYCOMMAND | MF_GRAYED);
         POINT point;
         GetCursorPos(&point);
         SetForegroundWindow(window);
         int command = TrackPopupMenu(popup, TPM_RETURNCMD | TPM_RIGHTBUTTON | TPM_NONOTIFY, point.x, point.y, 0, window, nullptr);
+        PostMessageW(window, WM_NULL, 0, 0);
         DestroyMenu(menu);
         if (command) RunCommand(window, command);
     }
