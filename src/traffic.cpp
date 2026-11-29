@@ -69,6 +69,7 @@ void FillList(HWND dialog) {
         for (int c = 0; c < 3; ++c) ListView_SetItemText(list, index, c + 1, (LPWSTR)cells[c].c_str());
         ++index;
     }
+    ListView_SetColumnWidth(list, 3, LVSCW_AUTOSIZE_USEHEADER);
     SendMessageW(list, WM_SETREDRAW, TRUE, 0);
     InvalidateRect(list, nullptr, TRUE);
     SetDlgItemTextW(dialog, 4606, DatabaseStatus().c_str());
@@ -77,6 +78,8 @@ void FillList(HWND dialog) {
 INT_PTR CALLBACK TrafficProc(HWND dialog, UINT message, WPARAM wparam, LPARAM lparam) {
     INT_PTR link = LinkMessage(dialog, message, wparam, lparam);
     if (link) return link;
+    INT_PTR dark = DarkMessage(dialog, message, wparam, lparam);
+    if (dark) return dark;
     Settings& settings = AppSettings();
     switch (message) {
     case WM_INITDIALOG: {
@@ -280,6 +283,8 @@ void RunExport(HWND dialog) {
 INT_PTR CALLBACK WizardProc(HWND dialog, UINT message, WPARAM wparam, LPARAM lparam) {
     INT_PTR link = LinkMessage(dialog, message, wparam, lparam);
     if (link) return link;
+    INT_PTR dark = DarkMessage(dialog, message, wparam, lparam);
+    if (dark) return dark;
     bool import = GetDlgItem(dialog, 4802) != nullptr;
     int edit = import ? 4802 : 4702;
     int start = import ? 4809 : 4708;
@@ -324,6 +329,7 @@ INT_PTR CALLBACK WizardProc(HWND dialog, UINT message, WPARAM wparam, LPARAM lpa
 
 void Wizard(HWND owner, UINT id) {
     const DLGTEMPLATE* tmpl = DialogTemplate(id);
+    ThemeScope scope;
     if (tmpl) DialogBoxIndirectParamW(g_module, tmpl, owner, WizardProc, 0);
 }
 
@@ -335,6 +341,7 @@ void ShowTraffic(HWND) {
         return;
     }
     const DLGTEMPLATE* tmpl = DialogTemplate(2006);
+    ThemeScope scope;
     if (tmpl) DialogBoxIndirectParamW(g_module, tmpl, nullptr, TrafficProc, 0);
 }
 

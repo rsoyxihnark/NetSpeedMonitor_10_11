@@ -88,6 +88,7 @@ HICON LoadUiIcon(UINT id, int size) {
 }
 
 int ShowMessage(HWND owner, UINT id, UINT flags) {
+    ThemeScope scope;
     std::wstring text = Message(id);
     std::wstring title = L"NetSpeedMonitor";
     size_t split = text.find(L"\n\n");
@@ -120,7 +121,7 @@ INT_PTR LinkMessage(HWND dialog, UINT message, WPARAM wparam, LPARAM lparam) {
     switch (message) {
     case WM_CTLCOLORSTATIC:
         if (GetPropW((HWND)lparam, kLinkProp)) {
-            SetTextColor((HDC)wparam, GetSysColor(COLOR_HOTLIGHT));
+            SetTextColor((HDC)wparam, LinkColor());
             SetBkMode((HDC)wparam, TRANSPARENT);
             return (INT_PTR)GetStockObject(NULL_BRUSH);
         }

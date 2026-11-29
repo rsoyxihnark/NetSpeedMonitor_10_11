@@ -182,6 +182,7 @@ void Fill(HWND dialog) {
         RECT row;
         if (ListView_GetItemRect(list, 0, &row, LVIR_BOUNDS)) ListView_Scroll(list, 0, top * (row.bottom - row.top));
     }
+    ListView_SetColumnWidth(list, 4, LVSCW_AUTOSIZE_USEHEADER);
     SendMessageW(list, WM_SETREDRAW, TRUE, 0);
     InvalidateRect(list, nullptr, TRUE);
 }
@@ -236,6 +237,8 @@ void ContextMenu(HWND dialog, POINT point) {
 }
 
 INT_PTR CALLBACK ConnectionsProc(HWND dialog, UINT message, WPARAM wparam, LPARAM lparam) {
+    INT_PTR dark = DarkMessage(dialog, message, wparam, lparam);
+    if (dark) return dark;
     Settings& settings = AppSettings();
     switch (message) {
     case WM_INITDIALOG: {
@@ -312,5 +315,6 @@ void ShowConnections(HWND) {
         g_winsock = WSAStartup(MAKEWORD(2, 2), &data) == 0;
     }
     const DLGTEMPLATE* tmpl = DialogTemplate(2009);
+    ThemeScope scope;
     if (tmpl) DialogBoxIndirectParamW(g_module, tmpl, nullptr, ConnectionsProc, 0);
 }

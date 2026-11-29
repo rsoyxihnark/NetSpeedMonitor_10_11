@@ -4,7 +4,6 @@
 #include <uxtheme.h>
 #include <shlwapi.h>
 #include <cstdio>
-#include <commctrl.h>
 
 namespace {
 
@@ -482,8 +481,7 @@ public:
     STDMETHODIMP CreateInstance(IUnknown* outer, REFIID riid, void** out) override {
         *out = nullptr;
         if (outer) return CLASS_E_NOAGGREGATION;
-        INITCOMMONCONTROLSEX controls = {sizeof(controls), ICC_STANDARD_CLASSES | ICC_TAB_CLASSES | ICC_LISTVIEW_CLASSES | ICC_PROGRESS_CLASS};
-        InitCommonControlsEx(&controls);
+        InitControls();
         AppSettings().Load();
         Band* band = new Band();
         HRESULT result = band->QueryInterface(riid, out);

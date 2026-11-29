@@ -39,6 +39,8 @@ std::wstring Selected(HWND dialog, int id) {
 INT_PTR CALLBACK WelcomeProc(HWND dialog, UINT message, WPARAM wparam, LPARAM lparam) {
     INT_PTR link = LinkMessage(dialog, message, wparam, lparam);
     if (link) return link;
+    INT_PTR dark = DarkMessage(dialog, message, wparam, lparam);
+    if (dark) return dark;
     Settings& settings = AppSettings();
     switch (message) {
     case WM_INITDIALOG: {
@@ -135,6 +137,7 @@ void ShowWelcome(HWND owner) {
     const DLGTEMPLATE* tmpl = DialogTemplate(124);
     if (!tmpl) return;
     g_open = true;
+    ThemeScope scope;
     DialogBoxIndirectParamW(g_module, tmpl, owner, WelcomeProc, 0);
     g_open = false;
 }

@@ -38,6 +38,8 @@ void Step(SettingId id, int count) {
 INT_PTR CALLBACK InfoProc(HWND dialog, UINT message, WPARAM wparam, LPARAM lparam) {
     INT_PTR link = LinkMessage(dialog, message, wparam, lparam);
     if (link) return link;
+    INT_PTR dark = DarkMessage(dialog, message, wparam, lparam);
+    if (dark) return dark;
     switch (message) {
     case WM_INITDIALOG: {
         SetWindowTextW(dialog, L"NetSpeedMonitor");
@@ -86,6 +88,7 @@ void ShowInfo(HWND owner) {
     const DLGTEMPLATE* tmpl = DialogTemplate(2000);
     if (!tmpl) return;
     open = true;
+    ThemeScope scope;
     DialogBoxIndirectParamW(g_module, tmpl, owner, InfoProc, 0);
     open = false;
 }

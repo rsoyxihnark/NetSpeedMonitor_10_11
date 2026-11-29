@@ -5,6 +5,8 @@
 #include <shlwapi.h>
 #include <cstdio>
 
+INT_PTR ShowPropertySheet(PROPSHEETHEADERW* header);
+
 const Language kLanguages[5] = {
     {L"en-us", L"English"},
     {L"de-de", L"Deutsch"},
@@ -18,6 +20,7 @@ namespace {
 const int kDelays[] = {0, 100, 250, 500, 750, 1000, 1500, 2000, 3000, 5000};
 
 HWND g_sheet = nullptr;
+bool g_loading = false;
 COLORREF g_color = 0;
 COLORREF g_custom[16];
 
@@ -90,6 +93,8 @@ void StepAdapter(HWND dialog, int direction) {
 }
 
 INT_PTR CALLBACK GeneralProc(HWND dialog, UINT message, WPARAM wparam, LPARAM lparam) {
+    INT_PTR dark = DarkMessage(dialog, message, wparam, lparam);
+    if (dark) return dark;
     Settings& settings = AppSettings();
     switch (message) {
     case WM_INITDIALOG:
@@ -142,9 +147,12 @@ int CALLBACK AddFont(const LOGFONTW* font, const TEXTMETRICW*, DWORD, LPARAM com
 }
 
 INT_PTR CALLBACK LayoutProc(HWND dialog, UINT message, WPARAM wparam, LPARAM lparam) {
+    INT_PTR dark = DarkMessage(dialog, message, wparam, lparam);
+    if (dark) return dark;
     Settings& settings = AppSettings();
     switch (message) {
     case WM_INITDIALOG: {
+        g_loading = true;
         HDC dc = GetDC(dialog);
         LOGFONTW query = {};
         query.lfCharSet = DEFAULT_CHARSET;
@@ -176,6 +184,7 @@ INT_PTR CALLBACK LayoutProc(HWND dialog, UINT message, WPARAM wparam, LPARAM lpa
         SetDlgItemTextW(dialog, 4220, settings.Text(LayoutTextRecv).c_str());
         SetDlgItemTextW(dialog, 4222, settings.Text(LayoutTextSent).c_str());
         SetWindowLongPtrW(GetDlgItem(dialog, 4204), GWL_STYLE, GetWindowLongPtrW(GetDlgItem(dialog, 4204), GWL_STYLE) | SS_NOTIFY);
+        g_loading = false;
         return TRUE;
     }
     case WM_DRAWITEM: {
@@ -200,7 +209,7 @@ INT_PTR CALLBACK LayoutProc(HWND dialog, UINT message, WPARAM wparam, LPARAM lpa
                 InvalidateRect(GetDlgItem(dialog, 4204), nullptr, TRUE);
                 Changed(dialog);
             }
-        } else if (HIWORD(wparam) == CBN_SELCHANGE || HIWORD(wparam) == BN_CLICKED || HIWORD(wparam) == EN_CHANGE) {
+        } else if (!g_loading && (HIWORD(wparam) == CBN_SELCHANGE || HIWORD(wparam) == BN_CLICKED || HIWORD(wparam) == EN_CHANGE)) {
             Changed(dialog);
         }
         return TRUE;
@@ -242,6 +251,8 @@ void ShowDatabaseStatus(HWND dialog, const std::wstring& path) {
 }
 
 INT_PTR CALLBACK DatabaseProc(HWND dialog, UINT message, WPARAM wparam, LPARAM lparam) {
+    INT_PTR dark = DarkMessage(dialog, message, wparam, lparam);
+    if (dark) return dark;
     Settings& settings = AppSettings();
     INT_PTR link = LinkMessage(dialog, message, wparam, lparam);
     if (link) return link;
@@ -307,6 +318,8 @@ INT_PTR CALLBACK DatabaseProc(HWND dialog, UINT message, WPARAM wparam, LPARAM l
 }
 
 INT_PTR CALLBACK TooltipProc(HWND dialog, UINT message, WPARAM wparam, LPARAM lparam) {
+    INT_PTR dark = DarkMessage(dialog, message, wparam, lparam);
+    if (dark) return dark;
     Settings& settings = AppSettings();
     INT_PTR link = LinkMessage(dialog, message, wparam, lparam);
     if (link) return link;
@@ -351,6 +364,8 @@ INT_PTR CALLBACK TooltipProc(HWND dialog, UINT message, WPARAM wparam, LPARAM lp
 }
 
 INT_PTR CALLBACK AdvancedProc(HWND dialog, UINT message, WPARAM wparam, LPARAM lparam) {
+    INT_PTR dark = DarkMessage(dialog, message, wparam, lparam);
+    if (dark) return dark;
     switch (message) {
     case WM_INITDIALOG:
         return TRUE;
@@ -370,7 +385,10 @@ INT_PTR CALLBACK AdvancedProc(HWND dialog, UINT message, WPARAM wparam, LPARAM l
 }
 
 int CALLBACK SheetCallback(HWND sheet, UINT message, LPARAM) {
-    if (message == PSCB_INITIALIZED) g_sheet = sheet;
+    if (message == PSCB_INITIALIZED) {
+        g_sheet = sheet;
+        ApplyDarkSheet(sheet);
+    }
     return 0;
 }
 
@@ -414,7 +432,7 @@ void ShowConfiguration(HWND owner) {
     header.nPages = 5;
     header.ppsp = pages;
     header.pfnCallback = SheetCallback;
-    PropertySheetW(&header);
+    ShowPropertySheet(&header);
     g_sheet = nullptr;
     RefreshBand();
 }

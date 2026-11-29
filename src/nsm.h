@@ -207,6 +207,22 @@ void PrepareLinks(HWND dialog, const int* ids, int count);
 INT_PTR LinkMessage(HWND dialog, UINT message, WPARAM wparam, LPARAM lparam);
 COLORREF DefaultTextColor();
 
+class ThemeScope {
+public:
+    ThemeScope();
+    ~ThemeScope();
+
+private:
+    ULONG_PTR cookie = 0;
+};
+
+bool DarkModeActive();
+void InitControls();
+void ApplyDark(HWND dialog);
+void ApplyDarkSheet(HWND sheet);
+INT_PTR DarkMessage(HWND dialog, UINT message, WPARAM wparam, LPARAM lparam);
+COLORREF LinkColor();
+
 extern const wchar_t kWebsiteCom[];
 extern const wchar_t kWebsiteDe[];
 extern const wchar_t kDocsCom[];
