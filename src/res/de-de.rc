@@ -5,7 +5,7 @@ LANGUAGE 0x07, 0x01
 STYLE 0x80c800c8
 EXSTYLE 0x00040000
 CAPTION "Dialog"
-FONT 8, "MS Shell Dlg", 400, 0, 0x1
+FONT 9, "Segoe UI", 400, 0, 0x1
 BEGIN
     CONTROL "Speichern", 1023, "Button", 0x50010001, 264, 234, 50, 14, 0x0
     CONTROL "2) Wählen Sie die zu überwachende Netzwerk Schnittstelle", 1013, "Button", 0x50000007, 60, 102, 252, 30, 0x0
@@ -31,7 +31,7 @@ END
 
 2000 DIALOGEX 0, 0, 208, 159
 STYLE 0x80c800c8
-FONT 8, "MS Shell Dlg", 400, 0, 0x1
+FONT 9, "Segoe UI", 400, 0, 0x1
 BEGIN
     CONTROL "NetSpeedMonitor", 4001, "Static", 0x50020000, 66, 12, 126, 8, 0x0
     CONTROL "Version", 4002, "Static", 0x50020000, 66, 24, 126, 8, 0x0
@@ -48,7 +48,7 @@ END
 
 2001 DIALOGEX 0, 0, 210, 154
 STYLE 0x48c00048
-FONT 8, "MS Shell Dlg", 400, 0, 0x0
+FONT 9, "Segoe UI", 400, 0, 0x1
 BEGIN
     CONTROL "Netzwerkschnittstelle", 4100, "Button", 0x50000007, 6, 6, 198, 66, 0x0
     CONTROL "", 4101, "ComboBox", 0x50210003, 12, 18, 132, 126, 0x0
@@ -70,7 +70,7 @@ END
 
 2002 DIALOGEX 0, 0, 210, 154
 STYLE 0x48c00048
-FONT 8, "MS Shell Dlg", 400, 0, 0x0
+FONT 9, "Segoe UI", 400, 0, 0x1
 BEGIN
     CONTROL "Schrift", 4200, "Button", 0x50000007, 6, 6, 198, 48, 0x0
     CONTROL "", 4201, "ComboBox", 0x50210103, 12, 18, 72, 30, 0x0
@@ -99,7 +99,7 @@ END
 
 2003 DIALOGEX 0, 0, 210, 154
 STYLE 0x48c00048
-FONT 8, "MS Shell Dlg", 400, 0, 0x0
+FONT 9, "Segoe UI", 400, 0, 0x1
 BEGIN
     CONTROL "Einstellungen", 4300, "Button", 0x50000007, 6, 6, 198, 30, 0x0
     CONTROL "Datenverkehr Aufzeichnung mit SQLite Datenbank", 4301, "Button", 0x50010003, 12, 18, 189, 10, 0x0
@@ -119,7 +119,7 @@ END
 
 2004 DIALOGEX 0, 0, 210, 154
 STYLE 0x48c00048
-FONT 8, "MS Shell Dlg", 400, 0, 0x0
+FONT 9, "Segoe UI", 400, 0, 0x1
 BEGIN
     CONTROL "Einstellungen", 4400, "Button", 0x50000007, 6, 6, 198, 72, 0x0
     CONTROL "Sprechblase über Symbolleiste aktivieren", 4401, "Button", 0x50010003, 12, 18, 156, 10, 0x0
@@ -133,7 +133,7 @@ END
 
 2005 DIALOGEX 0, 0, 210, 154
 STYLE 0x48c00048
-FONT 8, "MS Shell Dlg", 400, 0, 0x0
+FONT 9, "Segoe UI", 400, 0, 0x1
 BEGIN
     CONTROL "Einstellungen zurücksetzen", 4500, "Button", 0x50000007, 6, 6, 198, 42, 0x0
     CONTROL "Löscht alle temporären Dateien und setzt alle Einstellungen wieder zurück", 4501, "Static", 0x50020000, 12, 18, 120, 26, 0x0
@@ -143,7 +143,7 @@ END
 2006 DIALOGEX 0, 0, 360, 265
 STYLE 0x80ca00c8
 EXSTYLE 0x00040000
-FONT 8, "MS Shell Dlg", 400, 0, 0x1
+FONT 9, "Segoe UI", 400, 0, 0x1
 BEGIN
     CONTROL "Netzwerkschnittstelle", 4600, "Button", 0x50000007, 6, 6, 348, 48, 0x0
     CONTROL "", 4601, "ComboBox", 0x50210003, 12, 18, 276, 30, 0x0
@@ -168,7 +168,7 @@ END
 
 2007 DIALOGEX 0, 0, 210, 154
 STYLE 0x80c800c8
-FONT 8, "MS Shell Dlg", 400, 0, 0x0
+FONT 9, "Segoe UI", 400, 0, 0x1
 BEGIN
     CONTROL "Datenverkehr importieren", 4800, "Button", 0x50000007, 6, 6, 198, 138, 0x0
     CONTROL "Bitte auswählen, welche Datei importiert werden soll:", 4801, "Static", 0x50020000, 12, 18, 188, 8, 0x0
@@ -190,7 +190,7 @@ END
 
 2008 DIALOGEX 0, 0, 210, 154
 STYLE 0x80c800c8
-FONT 8, "MS Shell Dlg", 400, 0, 0x0
+FONT 9, "Segoe UI", 400, 0, 0x1
 BEGIN
     CONTROL "Datenverkehr exportieren", 4700, "Button", 0x50000007, 6, 6, 198, 138, 0x0
     CONTROL "Bitte auswählen, wo gespeichert werden soll:", 4701, "Static", 0x50020000, 12, 18, 160, 8, 0x0
@@ -212,7 +212,7 @@ END
 2009 DIALOGEX 0, 0, 360, 265
 STYLE 0x80ca00c8
 EXSTYLE 0x00040000
-FONT 8, "MS Shell Dlg", 400, 0, 0x1
+FONT 9, "Segoe UI", 400, 0, 0x1
 BEGIN
     CONTROL "Verbindungen", 4900, "Button", 0x50000007, 6, 6, 348, 42, 0x0
     CONTROL "TCP", 4901, "Button", 0x50010003, 56, 18, 29, 10, 0x0

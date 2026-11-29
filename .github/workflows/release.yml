@@ -41,18 +41,3 @@ jobs:
           VERSION: ${{ steps.check.outputs.version }}
           MSI: ${{ steps.build.outputs.msi }}
         run: gh release create "v$VERSION" "$MSI" --target "$GITHUB_SHA" --title "NetSpeedMonitor $VERSION" --notes-file release-notes.md
-
-      - name: Build preview
-        id: preview
-        run: |
-          msi=$(.venv/bin/python build.py --preview)
-          echo "msi=$msi" >> "$GITHUB_OUTPUT"
-
-      - name: Upload preview
-        uses: actions/upload-artifact@v7
-        with:
-          name: netspeedmonitor-preview
-          path: |
-            ${{ steps.preview.outputs.msi }}
-            dist/nsm.dll
-          if-no-files-found: error

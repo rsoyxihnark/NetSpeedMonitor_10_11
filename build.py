@@ -589,7 +589,7 @@ def build(version, core=None):
         run("gcab", "-c", "-z", "-n", str(work / cabinet), *order, cwd=cab)
 
         DIST.mkdir(exist_ok=True)
-        msi = DIST / ("netspeedmonitor_%s_x64_%s.msi" % (version.replace(".", "_"), "preview" if core else "setup"))
+        msi = DIST / ("netspeedmonitor_%s_x64_setup.msi" % version.replace(".", "_"))
         if msi.exists():
             msi.unlink()
         imports = []
@@ -608,7 +608,7 @@ def export(msi, table):
     return Table(run("msiinfo", "export", str(msi), table).decode("cp1252"), table)
 
 
-def verify(msi, version, preview=False):
+def verify(msi, version, compiled=False):
     numbers = file_version(version)
     text = ", ".join(str(n) for n in numbers)
     problems = []
@@ -649,7 +649,7 @@ def verify(msi, version, preview=False):
             if EMAIL.search(data) or EMAIL_WIDE.search(data):
                 problems.append(f"{row[0]} still carries an e-mail address")
             spec = patches["files"].get(f"{row[1]}/{row[2].split('|')[-1]}")
-            if preview and row[1] == CORE and row[2].split("|")[-1] == "nsm.dll":
+            if compiled and row[1] == CORE and row[2].split("|")[-1] == "nsm.dll":
                 spec = None
             if spec and "version_text" in spec:
                 shown = (version + spec["version_text"][spec["version_text"].index(" "):]).encode("utf-16-le")
@@ -672,15 +672,11 @@ def verify(msi, version, preview=False):
 
 def main():
     version = read_version()
-    if "--preview" in sys.argv[1:]:
-        DIST.mkdir(exist_ok=True)
-        core = DIST / "nsm.dll"
-        compile_core(version, core)
-        msi = build(version, core)
-        verify(msi, version, preview=True)
-    else:
-        msi = build(version)
-        verify(msi, version)
+    DIST.mkdir(exist_ok=True)
+    core = DIST / "nsm.dll"
+    compile_core(version, core)
+    msi = build(version, core)
+    verify(msi, version, compiled=True)
     print(msi.relative_to(ROOT).as_posix())
 
 

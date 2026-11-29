@@ -8,6 +8,7 @@ const int kPad = 8;
 const int kGap = 16;
 HWND g_tip = nullptr;
 HWND g_band = nullptr;
+bool g_rounded = false;
 
 struct Content {
     std::wstring title;
@@ -23,6 +24,10 @@ bool DarkMode() {
     DWORD size = sizeof(light);
     RegGetValueW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize", L"AppsUseLightTheme", RRF_RT_REG_DWORD, nullptr, &light, &size);
     return light == 0;
+}
+
+COLORREF BorderColor(bool dark) {
+    return dark ? RGB(70, 70, 70) : RGB(204, 204, 204);
 }
 
 HFONT TipFont(bool bold) {
@@ -130,6 +135,11 @@ void Paint(HWND hwnd, HDC dc) {
     HBRUSH brush = CreateSolidBrush(back);
     FillRect(dc, &client, brush);
     DeleteObject(brush);
+    if (!g_rounded) {
+        HBRUSH edge = CreateSolidBrush(BorderColor(dark));
+        FrameRect(dc, &client, edge);
+        DeleteObject(edge);
+    }
     HFONT normal = TipFont(false);
     HFONT bold = TipFont(true);
     Metrics metrics = Measure(dc, normal, bold);
@@ -206,13 +216,18 @@ LRESULT CALLBACK TipProc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam) 
 }
 
 void RoundCorners(HWND hwnd) {
+    g_rounded = false;
     HMODULE dwm = LoadLibraryW(L"dwmapi.dll");
     if (!dwm) return;
     typedef HRESULT(WINAPI * SetAttribute)(HWND, DWORD, LPCVOID, DWORD);
     SetAttribute set = (SetAttribute)(void*)GetProcAddress(dwm, "DwmSetWindowAttribute");
     if (set) {
         DWORD round = 3;
-        set(hwnd, 33, &round, sizeof(round));
+        g_rounded = SUCCEEDED(set(hwnd, 33, &round, sizeof(round)));
+        if (g_rounded) {
+            COLORREF border = BorderColor(DarkMode());
+            set(hwnd, 34, &border, sizeof(border));
+        }
     }
     FreeLibrary(dwm);
 }
@@ -243,7 +258,7 @@ void ShowTooltip(HWND band, bool show) {
         cls.lpszClassName = kClass;
         cls.style = CS_DROPSHADOW;
         RegisterClassW(&cls);
-        g_tip = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_NOACTIVATE, kClass, L"", WS_POPUP | WS_BORDER, 0, 0, 1, 1, nullptr, nullptr, g_module, nullptr);
+        g_tip = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_NOACTIVATE, kClass, L"", WS_POPUP, 0, 0, 1, 1, nullptr, nullptr, g_module, nullptr);
         if (!g_tip) return;
         RoundCorners(g_tip);
     }

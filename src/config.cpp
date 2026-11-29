@@ -251,11 +251,11 @@ void ShowDatabaseStatus(HWND dialog, const std::wstring& path) {
 }
 
 INT_PTR CALLBACK DatabaseProc(HWND dialog, UINT message, WPARAM wparam, LPARAM lparam) {
+    INT_PTR link = LinkMessage(dialog, message, wparam, lparam);
+    if (link) return link;
     INT_PTR dark = DarkMessage(dialog, message, wparam, lparam);
     if (dark) return dark;
     Settings& settings = AppSettings();
-    INT_PTR link = LinkMessage(dialog, message, wparam, lparam);
-    if (link) return link;
     switch (message) {
     case WM_INITDIALOG: {
         Check(dialog, 4301, settings.Int(TrafficEnable) == 1);
@@ -318,11 +318,11 @@ INT_PTR CALLBACK DatabaseProc(HWND dialog, UINT message, WPARAM wparam, LPARAM l
 }
 
 INT_PTR CALLBACK TooltipProc(HWND dialog, UINT message, WPARAM wparam, LPARAM lparam) {
+    INT_PTR link = LinkMessage(dialog, message, wparam, lparam);
+    if (link) return link;
     INT_PTR dark = DarkMessage(dialog, message, wparam, lparam);
     if (dark) return dark;
     Settings& settings = AppSettings();
-    INT_PTR link = LinkMessage(dialog, message, wparam, lparam);
-    if (link) return link;
     switch (message) {
     case WM_INITDIALOG: {
         Check(dialog, 4401, settings.Int(TooltipEnable) == 1);

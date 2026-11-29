@@ -326,7 +326,7 @@ void Theme(HWND child, bool dark) {
         SetWindowTheme(child, dark ? L"DarkMode_CFD" : nullptr, nullptr);
     } else if (!lstrcmpiW(name, WC_LISTVIEWW)) {
         AllowDark(child, dark);
-        SetWindowTheme(child, dark ? L"DarkMode_Explorer" : nullptr, nullptr);
+        SetWindowTheme(child, dark ? L"DarkMode_Explorer" : L"Explorer", nullptr);
         HWND header = ListView_GetHeader(child);
         if (header) {
             AllowDark(header, dark);

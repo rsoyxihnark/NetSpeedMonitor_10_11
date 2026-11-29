@@ -1,5 +1,13 @@
 # Changelog
 
+## 3.0.0
+
+- NetSpeedMonitor has been rewritten from scratch for Windows 7 and newer, while Windows XP and Vista keep the old version
+- The NetSpeedMonitor windows now use Segoe UI, the Windows 10 and 11 font, instead of the old Windows XP font
+- The NetSpeedMonitor windows now turn dark when the Windows app mode is set to Dark
+- Data Traffic and Connections now highlight the selected row the way File Explorer does
+- The toolbar Tooltip has a new look that follows the Windows app mode and has rounded corners on Windows 11
+
 ## 2.6.0
 
 - The toolbar now shows ↑ and ↓ in front of the upload and download speeds instead of U: and D:

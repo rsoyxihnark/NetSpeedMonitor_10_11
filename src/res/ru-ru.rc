@@ -5,7 +5,7 @@ LANGUAGE 0x19, 0x01
 STYLE 0x80c800c8
 EXSTYLE 0x00040000
 CAPTION "Dialog"
-FONT 8, "MS Shell Dlg", 400, 0, 0x1
+FONT 9, "Segoe UI", 400, 0, 0x1
 BEGIN
     CONTROL "Сохранить", 1023, "Button", 0x50010001, 264, 234, 50, 14, 0x0
     CONTROL "2) Сетевой интерфейс", 1013, "Button", 0x50000007, 60, 102, 252, 30, 0x0
@@ -31,7 +31,7 @@ END
 
 2000 DIALOGEX 0, 0, 208, 159
 STYLE 0x80c800c8
-FONT 8, "MS Shell Dlg", 400, 0, 0x1
+FONT 9, "Segoe UI", 400, 0, 0x1
 BEGIN
     CONTROL "NetSpeedMonitor", 4001, "Static", 0x50020000, 66, 12, 126, 8, 0x0
     CONTROL "Version", 4002, "Static", 0x50020000, 66, 24, 126, 8, 0x0
@@ -48,7 +48,7 @@ END
 
 2001 DIALOGEX 0, 0, 210, 154
 STYLE 0x48c00048
-FONT 8, "MS Shell Dlg", 400, 0, 0x0
+FONT 9, "Segoe UI", 400, 0, 0x1
 BEGIN
     CONTROL "Сетевой интерфейс", 4100, "Button", 0x50000007, 6, 6, 198, 66, 0x0
     CONTROL "", 4101, "ComboBox", 0x50210003, 12, 18, 132, 126, 0x0
@@ -70,7 +70,7 @@ END
 
 2002 DIALOGEX 0, 0, 210, 154
 STYLE 0x48c00048
-FONT 8, "MS Shell Dlg", 400, 0, 0x0
+FONT 9, "Segoe UI", 400, 0, 0x1
 BEGIN
     CONTROL "Шрифт", 4200, "Button", 0x50000007, 6, 6, 198, 48, 0x0
     CONTROL "", 4201, "ComboBox", 0x50210103, 12, 18, 72, 30, 0x0
@@ -99,7 +99,7 @@ END
 
 2003 DIALOGEX 0, 0, 210, 154
 STYLE 0x48c00048
-FONT 8, "MS Shell Dlg", 400, 0, 0x0
+FONT 9, "Segoe UI", 400, 0, 0x1
 BEGIN
     CONTROL "Настройки", 4300, "Button", 0x50000007, 6, 6, 198, 30, 0x0
     CONTROL "Запись логов трафика в базу данных", 4301, "Button", 0x50010003, 12, 18, 143, 10, 0x0
@@ -119,7 +119,7 @@ END
 
 2004 DIALOGEX 0, 0, 210, 154
 STYLE 0x48c00048
-FONT 8, "MS Shell Dlg", 400, 0, 0x0
+FONT 9, "Segoe UI", 400, 0, 0x1
 BEGIN
     CONTROL "Настройки", 4400, "Button", 0x50000007, 6, 6, 198, 72, 0x0
     CONTROL "Всплывающие уведомления", 4401, "Button", 0x50010003, 12, 18, 111, 10, 0x0
@@ -133,7 +133,7 @@ END
 
 2005 DIALOGEX 0, 0, 210, 154
 STYLE 0x48c00048
-FONT 8, "MS Shell Dlg", 400, 0, 0x0
+FONT 9, "Segoe UI", 400, 0, 0x1
 BEGIN
     CONTROL "Сброс настроек", 4500, "Button", 0x50000007, 6, 6, 198, 42, 0x0
     CONTROL "Удалить все временные файлы и сбросить все изменения", 4501, "Static", 0x50020000, 12, 18, 120, 18, 0x0
@@ -143,7 +143,7 @@ END
 2006 DIALOGEX 0, 0, 360, 265
 STYLE 0x80ca00c8
 EXSTYLE 0x00040000
-FONT 8, "MS Shell Dlg", 400, 0, 0x1
+FONT 9, "Segoe UI", 400, 0, 0x1
 BEGIN
     CONTROL "Сетевой интерфейс", 4600, "Button", 0x50000007, 6, 6, 348, 48, 0x0
     CONTROL "", 4601, "ComboBox", 0x50210003, 12, 18, 276, 30, 0x0
@@ -168,7 +168,7 @@ END
 
 2007 DIALOGEX 0, 0, 210, 154
 STYLE 0x80c800c8
-FONT 8, "MS Shell Dlg", 400, 0, 0x0
+FONT 9, "Segoe UI", 400, 0, 0x1
 BEGIN
     CONTROL "Мастер импорта", 4800, "Button", 0x50000007, 6, 6, 198, 138, 0x0
     CONTROL "Выберите файл для импорта:", 4801, "Static", 0x50020000, 12, 18, 110, 8, 0x0
@@ -190,7 +190,7 @@ END
 
 2008 DIALOGEX 0, 0, 210, 154
 STYLE 0x80c800c8
-FONT 8, "MS Shell Dlg", 400, 0, 0x0
+FONT 9, "Segoe UI", 400, 0, 0x1
 BEGIN
     CONTROL "Мастер экспорта", 4700, "Button", 0x50000007, 6, 6, 198, 138, 0x0
     CONTROL "Выберите место сохранения файла:", 4701, "Static", 0x50020000, 12, 18, 133, 8, 0x0
@@ -212,7 +212,7 @@ END
 2009 DIALOGEX 0, 0, 360, 265
 STYLE 0x80ca00c8
 EXSTYLE 0x00040000
-FONT 8, "MS Shell Dlg", 400, 0, 0x1
+FONT 9, "Segoe UI", 400, 0, 0x1
 BEGIN
     CONTROL "Соединения", 4900, "Button", 0x50000007, 6, 6, 348, 42, 0x0
     CONTROL "TCP", 4901, "Button", 0x50010003, 56, 18, 29, 10, 0x0
@@ -269,7 +269,7 @@ END
 STRINGTABLE
 BEGIN
     6000, "Вы действительно хотите закрыть панель NetSpeedMonitor? Мониторинг трафика будет прекращен."
-    6003, "Не удалось добавить панель NetSpeedMonitor в панель задач Windows.\n\nЭта ошибка может быть вызвана множеством причин, например, если поврежден файл ""nsm.dll"".\n\nПопробуйте снова. Если эта ошибка останется, попробуйте восстановить NetSpeedMonitor."
+    6003, "Не удалось добавить панель NetSpeedMonitor в панель задач Windows.\n\nЭта ошибка может быть вызвана множеством причин, например, если поврежден файл ""nsm.dll"".\n\nПопробуйте снова. Если ошибка останется, попробуйте восстановить NetSpeedMonitor."
     6010, "Сброс настроек\n\nВы действительно хотите сбросить текущие настройки NetSpeedMonitor? Будут восстановлены настройки по умолчанию."
     6011, "Текущие настройки успешно сброшены"
     6012, "Произошла ошибка при попытке сбросить текущие настройки"

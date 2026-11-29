@@ -84,7 +84,16 @@ HMENU LoadUiMenu(UINT id) {
 }
 
 HICON LoadUiIcon(UINT id, int size) {
-    return (HICON)LoadImageW(g_module, MAKEINTRESOURCEW(id), IMAGE_ICON, size, size, 0);
+    static std::vector<std::pair<UINT, HICON>> loaded;
+    int pixels = size <= 16 ? GetSystemMetrics(SM_CXSMICON) : GetSystemMetrics(SM_CXICON);
+    if (pixels <= 0) pixels = size;
+    UINT key = id * 1024 + (UINT)pixels;
+    for (const auto& icon : loaded) {
+        if (icon.first == key) return icon.second;
+    }
+    HICON icon = (HICON)LoadImageW(g_module, MAKEINTRESOURCEW(id), IMAGE_ICON, pixels, pixels, 0);
+    if (icon) loaded.push_back({key, icon});
+    return icon;
 }
 
 int ShowMessage(HWND owner, UINT id, UINT flags) {
