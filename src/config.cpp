@@ -23,6 +23,7 @@ const UINT kReload = WM_APP + 20;
 const int kDatabaseLinks[] = {4309, 4310, 4311, 4312, 4313};
 const int kTooltipLinks[] = {4404, 4405};
 HWND g_sheet = nullptr;
+SIZE g_pageSize = {0, 0};
 bool g_loading = false;
 COLORREF g_color = 0;
 COLORREF g_custom[16];
@@ -64,7 +65,7 @@ std::wstring SelectedText(HWND dialog, int id) {
 }
 
 void SetIconButton(HWND dialog, int id, UINT icon) {
-    SendDlgItemMessageW(dialog, id, BM_SETIMAGE, IMAGE_ICON, (LPARAM)LoadUiIcon(icon, 16));
+    SetButtonIcon(dialog, id, icon);
 }
 
 bool Checked(HWND dialog, int id) {
@@ -88,7 +89,8 @@ INT_PTR Commit() {
 void FillAdapters(HWND dialog, const std::wstring& current) {
     SendDlgItemMessageW(dialog, 4101, CB_RESETCONTENT, 0, 0);
     for (const Adapter& adapter : ListAdapters()) SendDlgItemMessageW(dialog, 4101, CB_ADDSTRING, 0, (LPARAM)adapter.name.c_str());
-    if (SendDlgItemMessageW(dialog, 4101, CB_SELECTSTRING, (WPARAM)-1, (LPARAM)current.c_str()) == CB_ERR) SendDlgItemMessageW(dialog, 4101, CB_SETCURSEL, 0, 0);
+    LRESULT at = SendDlgItemMessageW(dialog, 4101, CB_FINDSTRINGEXACT, (WPARAM)-1, (LPARAM)current.c_str());
+    SendDlgItemMessageW(dialog, 4101, CB_SETCURSEL, at == CB_ERR ? 0 : at, 0);
 }
 
 void StepAdapter(HWND dialog, int direction) {
@@ -123,7 +125,9 @@ INT_PTR CALLBACK GeneralProc(HWND dialog, UINT message, WPARAM wparam, LPARAM lp
             if (settings.Text(CoreLanguage) == kLanguages[i].code) SelectData(dialog, 4112, i);
         }
         Clear(dialog, 4115);
-        for (int i = 0; i < 17; ++i) AddItem(dialog, 4115, Str(6301 + i), i);
+        for (int i = 0; i < 17; ++i) {
+            if (i != 1) AddItem(dialog, 4115, Str(6301 + i), i);
+        }
         SelectData(dialog, 4115, settings.Int(CoreDoubleClick));
         return TRUE;
     case WM_COMMAND:
@@ -419,11 +423,19 @@ INT_PTR CALLBACK AdvancedProc(HWND dialog, UINT message, WPARAM wparam, LPARAM l
     return FALSE;
 }
 
+SIZE TemplateSize(const DLGTEMPLATE* tmpl) {
+    const BYTE* bytes = (const BYTE*)tmpl;
+    int at = ((const WORD*)tmpl)[1] == 0xFFFF ? 22 : 14;
+    SIZE size = {*(const short*)(bytes + at), *(const short*)(bytes + at + 2)};
+    return size;
+}
+
 int CALLBACK SheetCallback(HWND sheet, UINT message, LPARAM) {
     if (message == PSCB_INITIALIZED) {
         g_sheet = sheet;
         CenterWindow(sheet);
         ApplyDarkSheet(sheet);
+        FitSheet(sheet, g_pageSize.cx, g_pageSize.cy);
     }
     return 0;
 }
@@ -457,6 +469,9 @@ void ShowConfiguration(HWND owner) {
         pages[i].pszTitle = titles[i].c_str();
         pages[i].pfnDlgProc = kPages[i].proc;
         if (!pages[i].pResource) return;
+        SIZE size = TemplateSize(pages[i].pResource);
+        if (size.cx > g_pageSize.cx) g_pageSize.cx = size.cx;
+        if (size.cy > g_pageSize.cy) g_pageSize.cy = size.cy;
     }
     PROPSHEETHEADERW header = {};
     header.dwSize = sizeof(header);

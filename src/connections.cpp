@@ -233,7 +233,7 @@ void Fill(HWND dialog) {
 
 void SetRefresh(HWND dialog, bool on) {
     AppSettings().SetInt(ConnectionsRefresh, on ? 1 : 0);
-    SendDlgItemMessageW(dialog, 4905, BM_SETIMAGE, IMAGE_ICON, (LPARAM)LoadUiIcon(on ? 104 : 105, 16));
+    SetButtonIcon(dialog, 4905, on ? 104 : 105);
     if (on) SetTimer(dialog, kRefresh, 1000, nullptr);
     else KillTimer(dialog, kRefresh);
 }

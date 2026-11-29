@@ -1,5 +1,18 @@
 # Changelog
 
+## 3.1.0
+
+- The NetSpeedMonitor windows have a new Windows 11 look, with bold headings instead of the old boxes around each group of settings
+- Buttons, check boxes and radio buttons in the NetSpeedMonitor windows are now rounded and use your Windows accent color
+- The tabs of the Configuration window are now flat, with an accent color line under the selected tab
+- The small refresh, folder, pause, play, info and arrow buttons now show Windows 10 and 11 icons instead of the old Windows XP icons
+- Links such as Online Documentation and Import Wizard are no longer underlined and use your Windows accent color
+- The progress bar of the Import Wizard and Export Wizard is now a thin Windows 11 style bar
+- On Windows 11 the title bar of the NetSpeedMonitor windows now has the same color as the rest of the window
+- Fixed the Configuration window cutting off the right and bottom edge of every tab
+- Fixed Configuration, Data Traffic and Welcome to NetSpeedMonitor picking the wrong Network Interface when two names start the same
+- Fixed Check for Updates being offered as a Double Click action although it did nothing
+
 ## 3.0.3
 
 - Fixed the toolbar Tooltip no longer showing the current Sent and Recv speeds next to Month, Today and Session

@@ -212,7 +212,6 @@ void PrepareLinks(HWND dialog, const int* ids, int count) {
         SetWindowLongPtrW(control, GWL_STYLE, GetWindowLongPtrW(control, GWL_STYLE) | SS_NOTIFY);
         LOGFONTW font = {};
         GetObjectW((HFONT)SendMessageW(control, WM_GETFONT, 0, 0), sizeof(font), &font);
-        font.lfUnderline = TRUE;
         Link* link = new Link{control, CreateFontIndirectW(&font)};
         SendMessageW(control, WM_SETFONT, (WPARAM)link->font, FALSE);
         SetPropW(control, kLinkProp, link);

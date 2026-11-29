@@ -30,7 +30,8 @@ void FillNames(HWND dialog, int id, const std::wstring& current) {
     for (const TrafficRow& row : AppDatabase().AllRows()) {
         if (SendDlgItemMessageW(dialog, id, CB_FINDSTRINGEXACT, (WPARAM)-1, (LPARAM)row.name.c_str()) == CB_ERR) SendDlgItemMessageW(dialog, id, CB_ADDSTRING, 0, (LPARAM)row.name.c_str());
     }
-    if (SendDlgItemMessageW(dialog, id, CB_SELECTSTRING, (WPARAM)-1, (LPARAM)current.c_str()) == CB_ERR) SendDlgItemMessageW(dialog, id, CB_SETCURSEL, 0, 0);
+    LRESULT at = SendDlgItemMessageW(dialog, id, CB_FINDSTRINGEXACT, (WPARAM)-1, (LPARAM)current.c_str());
+    SendDlgItemMessageW(dialog, id, CB_SETCURSEL, at == CB_ERR ? 0 : at, 0);
 }
 
 void Step(HWND dialog, int id, int direction) {
@@ -113,7 +114,7 @@ INT_PTR CALLBACK TrafficProc(HWND dialog, UINT message, WPARAM wparam, LPARAM lp
         g_trafficSort = ListSort();
         g_trafficSort.keyed = true;
         SetIcon(dialog);
-        SendDlgItemMessageW(dialog, 4604, BM_SETIMAGE, IMAGE_ICON, (LPARAM)LoadUiIcon(106, 16));
+        SetButtonIcon(dialog, 4604, 106);
         FillNames(dialog, 4601, settings.Text(CoreInterface));
         HWND list = GetDlgItem(dialog, 4607);
         ListView_SetExtendedListViewStyle(list, LVS_EX_FULLROWSELECT | LVS_EX_DOUBLEBUFFER);
@@ -329,7 +330,7 @@ INT_PTR CALLBACK WizardProc(HWND dialog, UINT message, WPARAM wparam, LPARAM lpa
     switch (message) {
     case WM_INITDIALOG: {
         SetIcon(dialog);
-        SendDlgItemMessageW(dialog, import ? 4803 : 4703, BM_SETIMAGE, IMAGE_ICON, (LPARAM)LoadUiIcon(103, 16));
+        SetButtonIcon(dialog, import ? 4803 : 4703, 103);
         SetDlgItemTextW(dialog, import ? 4807 : 4706, Str(import ? 6140 : 6150).c_str());
         if (import) CheckRadioButton(dialog, 4805, 4806, 4805);
         else CheckDlgButton(dialog, 4705, BST_CHECKED);

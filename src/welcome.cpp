@@ -9,7 +9,8 @@ bool g_open = false;
 void FillAdapters(HWND dialog, const std::wstring& current) {
     SendDlgItemMessageW(dialog, 1014, CB_RESETCONTENT, 0, 0);
     for (const Adapter& adapter : ListAdapters()) SendDlgItemMessageW(dialog, 1014, CB_ADDSTRING, 0, (LPARAM)adapter.name.c_str());
-    if (SendDlgItemMessageW(dialog, 1014, CB_SELECTSTRING, (WPARAM)-1, (LPARAM)current.c_str()) == CB_ERR) SendDlgItemMessageW(dialog, 1014, CB_SETCURSEL, 0, 0);
+    LRESULT at = SendDlgItemMessageW(dialog, 1014, CB_FINDSTRINGEXACT, (WPARAM)-1, (LPARAM)current.c_str());
+    SendDlgItemMessageW(dialog, 1014, CB_SETCURSEL, at == CB_ERR ? 0 : at, 0);
 }
 
 void Step(HWND dialog, int direction) {
@@ -52,15 +53,15 @@ INT_PTR CALLBACK WelcomeProc(HWND dialog, UINT message, WPARAM wparam, LPARAM lp
         HFONT font = (HFONT)SendDlgItemMessageW(dialog, 1012, WM_GETFONT, 0, 0);
         LOGFONTW bold = {};
         GetObjectW(font, sizeof(bold), &bold);
-        bold.lfWeight = FW_BOLD;
+        bold.lfWeight = FW_SEMIBOLD;
         SendDlgItemMessageW(dialog, 1012, WM_SETFONT, (WPARAM)CreateFontIndirectW(&bold), FALSE);
         for (int i = 0; i < 5; ++i) {
             SendDlgItemMessageW(dialog, 1018, CB_ADDSTRING, 0, (LPARAM)kLanguages[i].name);
             if (settings.Text(CoreLanguage) == kLanguages[i].code) SendDlgItemMessageW(dialog, 1018, CB_SETCURSEL, i, 0);
         }
         FillAdapters(dialog, settings.Text(CoreInterface));
-        SendDlgItemMessageW(dialog, 1017, BM_SETIMAGE, IMAGE_ICON, (LPARAM)LoadUiIcon(106, 16));
-        SendDlgItemMessageW(dialog, 1022, BM_SETIMAGE, IMAGE_ICON, (LPARAM)LoadUiIcon(103, 16));
+        SetButtonIcon(dialog, 1017, 106);
+        SetButtonIcon(dialog, 1022, 103);
         CheckDlgButton(dialog, 1011, settings.Int(TrafficEnable) ? BST_CHECKED : BST_UNCHECKED);
         SetDlgItemTextW(dialog, 1021, settings.Text(TrafficDatabase).c_str());
         ShowFile(dialog, settings.Text(TrafficDatabase).c_str());

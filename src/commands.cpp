@@ -113,7 +113,17 @@ INT_PTR CALLBACK InfoProc(HWND dialog, UINT message, WPARAM wparam, LPARAM lpara
         SetDlgItemTextW(dialog, 4005, text);
         static const int links[] = {4006, 4008};
         PrepareLinks(dialog, links, 2);
+        LOGFONTW title = {};
+        GetObjectW((HFONT)SendDlgItemMessageW(dialog, 4001, WM_GETFONT, 0, 0), sizeof(title), &title);
+        title.lfWeight = FW_SEMIBOLD;
+        SendDlgItemMessageW(dialog, 4001, WM_SETFONT, (WPARAM)CreateFontIndirectW(&title), FALSE);
         return TRUE;
+    }
+    case WM_DESTROY: {
+        HFONT font = (HFONT)SendDlgItemMessageW(dialog, 4001, WM_GETFONT, 0, 0);
+        SendDlgItemMessageW(dialog, 4001, WM_SETFONT, 0, FALSE);
+        if (font) DeleteObject(font);
+        break;
     }
     case WM_COMMAND:
         switch (LOWORD(wparam)) {
