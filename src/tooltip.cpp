@@ -4,11 +4,11 @@
 namespace {
 
 const wchar_t kClass[] = L"NetSpeedMonitorTooltip";
-const int kPad = 8;
-const int kGap = 16;
 HWND g_tip = nullptr;
 HWND g_band = nullptr;
 bool g_rounded = false;
+POINT g_anchor = {0, 0};
+SIZE g_shown = {0, 0};
 
 struct Content {
     std::wstring title;
@@ -30,6 +30,10 @@ COLORREF BorderColor(bool dark) {
     return dark ? RGB(70, 70, 70) : RGB(204, 204, 204);
 }
 
+COLORREF RuleColor(bool dark) {
+    return dark ? RGB(62, 62, 62) : RGB(229, 229, 229);
+}
+
 HFONT TipFont(bool bold) {
     NONCLIENTMETRICSW metrics = {};
     metrics.cbSize = sizeof(metrics);
@@ -47,19 +51,25 @@ std::wstring Uptime() {
     return text;
 }
 
+std::wstring Heading(UINT id) {
+    std::wstring text = Str(id);
+    while (!text.empty() && (text.back() == L':' || text.back() == L' ')) text.pop_back();
+    return text;
+}
+
 void Build() {
     Settings& settings = AppSettings();
     Monitor& monitor = AppMonitor();
     Content content;
-    content.title = monitor.Ready() ? L"NetSpeedMonitor  " + monitor.Name() : L"NetSpeedMonitor";
+    content.title = monitor.Ready() && !monitor.Name().empty() ? monitor.Name() : L"NetSpeedMonitor";
     int unit = settings.Int(TooltipUnit) ? 3 : 2;
     if (settings.Int(CoreMonitoring) != 1) {
         content.footer = Str(6207);
     } else if (!monitor.Ready()) {
         content.footer = Str(6208);
     } else {
-        content.rows[0][1] = Str(6200);
-        content.rows[0][2] = Str(6201);
+        content.rows[0][1] = Heading(6200);
+        content.rows[0][2] = Heading(6201);
         content.rowCount = 1;
         SYSTEMTIME now;
         GetLocalTime(&now);
@@ -97,32 +107,59 @@ SIZE TextSize(HDC dc, const std::wstring& text) {
 }
 
 struct Metrics {
-    int column[3];
+    int padX;
+    int padY;
+    int gap;
+    int space;
     int line;
+    int column[3];
+    int content;
     SIZE total;
 };
 
+int Scale(HDC dc, int value) {
+    return MulDiv(value, GetDeviceCaps(dc, LOGPIXELSY), 96);
+}
+
 Metrics Measure(HDC dc, HFONT normal, HFONT bold) {
     Metrics out = {};
+    out.padX = Scale(dc, 10);
+    out.padY = Scale(dc, 6);
+    out.gap = Scale(dc, 14);
+    out.space = Scale(dc, 4);
     HGDIOBJ old = SelectObject(dc, bold);
-    SIZE title = TextSize(dc, g_content.title);
+    int title = TextSize(dc, g_content.title).cx;
     SelectObject(dc, normal);
-    out.line = TextSize(dc, L"Ag").cy + 2;
+    TEXTMETRICW text = {};
+    GetTextMetricsW(dc, &text);
+    out.line = text.tmHeight + Scale(dc, 1);
     for (int c = 0; c < 3; ++c) {
         for (int r = 0; r < g_content.rowCount; ++r) {
             int width = TextSize(dc, g_content.rows[r][c]).cx;
             if (width > out.column[c]) out.column[c] = width;
         }
     }
-    int table = out.column[0] + out.column[1] + out.column[2] + (g_content.rowCount ? 2 * kGap : 0);
-    int width = title.cx;
-    if (table > width) width = table;
-    SIZE footer = TextSize(dc, g_content.footer);
-    if (footer.cx > width) width = footer.cx;
+    int table = g_content.rowCount ? out.column[0] + out.column[1] + out.column[2] + 2 * out.gap : 0;
+    int footer = g_content.footer.empty() ? 0 : TextSize(dc, g_content.footer).cx;
+    int cap = Scale(dc, 300);
+    out.content = table > footer ? table : footer;
+    int wanted = title < cap ? title : cap;
+    if (wanted > out.content) out.content = wanted;
     SelectObject(dc, old);
-    out.total.cx = width + 2 * kPad;
-    out.total.cy = 2 * kPad + out.line * (2 + g_content.rowCount) + (g_content.rowCount ? out.line / 2 : 0);
+    int height = out.padY + out.line;
+    if (g_content.rowCount) height += 2 * out.space + 1 + out.line * g_content.rowCount;
+    if (!g_content.footer.empty()) height += 2 * out.space + 1 + out.line;
+    height += out.padY;
+    out.total.cx = out.content + 2 * out.padX;
+    out.total.cy = height;
     return out;
+}
+
+void Rule(HDC dc, int left, int right, int y, bool dark) {
+    RECT line = {left, y, right, y + 1};
+    HBRUSH brush = CreateSolidBrush(RuleColor(dark));
+    FillRect(dc, &line, brush);
+    DeleteObject(brush);
 }
 
 void Paint(HWND hwnd, HDC dc) {
@@ -130,8 +167,8 @@ void Paint(HWND hwnd, HDC dc) {
     GetClientRect(hwnd, &client);
     bool dark = DarkMode();
     COLORREF back = dark ? RGB(43, 43, 43) : RGB(249, 249, 249);
-    COLORREF text = dark ? RGB(240, 240, 240) : RGB(28, 28, 28);
-    COLORREF dim = dark ? RGB(160, 160, 160) : RGB(110, 110, 110);
+    COLORREF text = dark ? RGB(240, 240, 240) : RGB(26, 26, 26);
+    COLORREF dim = dark ? RGB(170, 170, 170) : RGB(96, 96, 96);
     HBRUSH brush = CreateSolidBrush(back);
     FillRect(dc, &client, brush);
     DeleteObject(brush);
@@ -143,56 +180,77 @@ void Paint(HWND hwnd, HDC dc) {
     HFONT normal = TipFont(false);
     HFONT bold = TipFont(true);
     Metrics metrics = Measure(dc, normal, bold);
+    int left = metrics.padX;
+    int right = client.right - metrics.padX;
     SetBkMode(dc, TRANSPARENT);
     HGDIOBJ old = SelectObject(dc, bold);
     SetTextColor(dc, text);
-    int y = kPad;
-    TextOutW(dc, kPad, y, g_content.title.c_str(), (int)g_content.title.size());
+    int y = metrics.padY;
+    RECT title = {left, y, right, y + metrics.line};
+    DrawTextW(dc, g_content.title.c_str(), (int)g_content.title.size(), &title, DT_SINGLELINE | DT_VCENTER | DT_LEFT | DT_NOPREFIX | DT_END_ELLIPSIS);
     y += metrics.line;
     SelectObject(dc, normal);
-    if (g_content.rowCount) y += metrics.line / 2;
-    for (int r = 0; r < g_content.rowCount; ++r) {
-        int x = kPad;
-        for (int c = 0; c < 3; ++c) {
-            const std::wstring& cell = g_content.rows[r][c];
-            SetTextColor(dc, r == 0 || c == 0 ? dim : text);
-            int width = TextSize(dc, cell).cx;
-            int left = c == 0 ? x : x + metrics.column[c] - width;
-            TextOutW(dc, left, y, cell.c_str(), (int)cell.size());
-            x += metrics.column[c] + kGap;
+    if (g_content.rowCount) {
+        y += metrics.space;
+        Rule(dc, left, right, y, dark);
+        y += 1 + metrics.space;
+        int last = right;
+        int second = last - metrics.column[2] - metrics.gap;
+        for (int r = 0; r < g_content.rowCount; ++r) {
+            RECT label = {left, y, left + metrics.column[0], y + metrics.line};
+            RECT sent = {second - metrics.column[1], y, second, y + metrics.line};
+            RECT recv = {last - metrics.column[2], y, last, y + metrics.line};
+            SetTextColor(dc, dim);
+            DrawTextW(dc, g_content.rows[r][0].c_str(), -1, &label, DT_SINGLELINE | DT_VCENTER | DT_LEFT | DT_NOPREFIX);
+            SetTextColor(dc, r == 0 ? dim : text);
+            DrawTextW(dc, g_content.rows[r][1].c_str(), -1, &sent, DT_SINGLELINE | DT_VCENTER | DT_RIGHT | DT_NOPREFIX);
+            DrawTextW(dc, g_content.rows[r][2].c_str(), -1, &recv, DT_SINGLELINE | DT_VCENTER | DT_RIGHT | DT_NOPREFIX);
+            y += metrics.line;
         }
-        y += metrics.line;
     }
-    SetTextColor(dc, dim);
-    TextOutW(dc, kPad, y, g_content.footer.c_str(), (int)g_content.footer.size());
+    if (!g_content.footer.empty()) {
+        y += metrics.space;
+        Rule(dc, left, right, y, dark);
+        y += 1 + metrics.space;
+        RECT footer = {left, y, right, y + metrics.line};
+        SetTextColor(dc, dim);
+        DrawTextW(dc, g_content.footer.c_str(), (int)g_content.footer.size(), &footer, DT_SINGLELINE | DT_VCENTER | DT_LEFT | DT_NOPREFIX | DT_END_ELLIPSIS);
+    }
     SelectObject(dc, old);
     DeleteObject(normal);
     DeleteObject(bold);
 }
 
-void Place() {
+void Place(bool anchor) {
     HDC dc = GetDC(g_tip);
     HFONT normal = TipFont(false);
     HFONT bold = TipFont(true);
     Metrics metrics = Measure(dc, normal, bold);
+    int margin = Scale(dc, 8);
     DeleteObject(normal);
     DeleteObject(bold);
     ReleaseDC(g_tip, dc);
+    if (anchor) {
+        GetCursorPos(&g_anchor);
+        g_shown = metrics.total;
+    } else {
+        if (metrics.total.cx > g_shown.cx) g_shown.cx = metrics.total.cx;
+        if (metrics.total.cy > g_shown.cy) g_shown.cy = metrics.total.cy;
+    }
+    SIZE size = g_shown;
     RECT band;
     GetWindowRect(g_band, &band);
     MONITORINFO info = {};
     info.cbSize = sizeof(info);
     GetMonitorInfoW(MonitorFromRect(&band, MONITOR_DEFAULTTONEAREST), &info);
     RECT work = info.rcWork;
-    POINT cursor;
-    GetCursorPos(&cursor);
-    int x = cursor.x - metrics.total.cx / 2;
-    int y = band.top - metrics.total.cy - 8;
-    if (band.top < (info.rcMonitor.top + info.rcMonitor.bottom) / 2) y = band.bottom + 8;
-    if (x + metrics.total.cx > work.right) x = work.right - metrics.total.cx;
-    if (x < work.left) x = work.left;
+    int x = g_anchor.x - size.cx / 2;
+    int y = band.top - size.cy - margin;
+    if (band.top < (info.rcMonitor.top + info.rcMonitor.bottom) / 2) y = band.bottom + margin;
+    if (x + size.cx > work.right - margin) x = work.right - margin - size.cx;
+    if (x < work.left + margin) x = work.left + margin;
     if (y < info.rcMonitor.top) y = info.rcMonitor.top;
-    SetWindowPos(g_tip, HWND_TOPMOST, x, y, metrics.total.cx, metrics.total.cy, SWP_NOACTIVATE);
+    SetWindowPos(g_tip, HWND_TOPMOST, x, y, size.cx, size.cy, SWP_NOACTIVATE);
 }
 
 LRESULT CALLBACK TipProc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam) {
@@ -263,7 +321,7 @@ void ShowTooltip(HWND band, bool show) {
         RoundCorners(g_tip);
     }
     Build();
-    Place();
+    Place(true);
     ShowWindow(g_tip, SW_SHOWNOACTIVATE);
     InvalidateRect(g_tip, nullptr, TRUE);
 }
@@ -271,6 +329,6 @@ void ShowTooltip(HWND band, bool show) {
 void UpdateTooltip() {
     if (!g_tip || !IsWindowVisible(g_tip)) return;
     Build();
-    Place();
+    Place(false);
     InvalidateRect(g_tip, nullptr, TRUE);
 }

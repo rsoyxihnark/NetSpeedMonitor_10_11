@@ -43,6 +43,7 @@ INT_PTR CALLBACK InfoProc(HWND dialog, UINT message, WPARAM wparam, LPARAM lpara
     switch (message) {
     case WM_INITDIALOG: {
         SetWindowTextW(dialog, L"NetSpeedMonitor");
+        CenterWindow(dialog);
         HICON icon = LoadUiIcon(100, 32);
         SendDlgItemMessageW(dialog, 4000, STM_SETICON, (WPARAM)icon, 0);
         SendMessageW(dialog, WM_SETICON, ICON_SMALL, (LPARAM)LoadUiIcon(100, 16));

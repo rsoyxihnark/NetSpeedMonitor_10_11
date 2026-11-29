@@ -387,6 +387,7 @@ INT_PTR CALLBACK AdvancedProc(HWND dialog, UINT message, WPARAM wparam, LPARAM l
 int CALLBACK SheetCallback(HWND sheet, UINT message, LPARAM) {
     if (message == PSCB_INITIALIZED) {
         g_sheet = sheet;
+        CenterWindow(sheet);
         ApplyDarkSheet(sheet);
     }
     return 0;

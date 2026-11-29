@@ -12,6 +12,7 @@ void SetIcon(HWND dialog) {
     SendMessageW(dialog, WM_SETICON, ICON_SMALL, (LPARAM)LoadUiIcon(100, 16));
     SendMessageW(dialog, WM_SETICON, ICON_BIG, (LPARAM)LoadUiIcon(100, 32));
     SetWindowTextW(dialog, L"NetSpeedMonitor");
+    CenterWindow(dialog);
 }
 
 std::wstring SelectedName(HWND dialog, int id) {

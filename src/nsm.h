@@ -80,6 +80,7 @@ const DLGTEMPLATE* DialogTemplate(UINT id);
 HMENU LoadUiMenu(UINT id);
 HICON LoadUiIcon(UINT id, int size);
 int ShowMessage(HWND owner, UINT id, UINT flags);
+void CenterWindow(HWND window);
 
 struct Adapter {
     DWORD index;

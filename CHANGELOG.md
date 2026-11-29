@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.0.1
+
+- Fixed the NetSpeedMonitor windows opening in the top left corner of the screen instead of the middle
+- Fixed the toolbar Tooltip looking too big and untidy
+- The toolbar Tooltip title now shows only the network interface name
+
 ## 3.0.0
 
 - NetSpeedMonitor has been rewritten from scratch for Windows 7 and newer, while Windows XP and Vista keep the old version

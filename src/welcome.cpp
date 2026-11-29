@@ -45,6 +45,7 @@ INT_PTR CALLBACK WelcomeProc(HWND dialog, UINT message, WPARAM wparam, LPARAM lp
     switch (message) {
     case WM_INITDIALOG: {
         SetWindowTextW(dialog, L"NetSpeedMonitor");
+        CenterWindow(dialog);
         SendMessageW(dialog, WM_SETICON, ICON_SMALL, (LPARAM)LoadUiIcon(100, 16));
         SendMessageW(dialog, WM_SETICON, ICON_BIG, (LPARAM)LoadUiIcon(100, 32));
         SendDlgItemMessageW(dialog, 1010, STM_SETICON, (WPARAM)LoadUiIcon(100, 32), 0);

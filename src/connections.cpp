@@ -246,6 +246,7 @@ INT_PTR CALLBACK ConnectionsProc(HWND dialog, UINT message, WPARAM wparam, LPARA
         SendMessageW(dialog, WM_SETICON, ICON_SMALL, (LPARAM)LoadUiIcon(101, 16));
         SendMessageW(dialog, WM_SETICON, ICON_BIG, (LPARAM)LoadUiIcon(101, 32));
         SetWindowTextW(dialog, L"NetSpeedMonitor");
+        CenterWindow(dialog);
         HWND list = GetDlgItem(dialog, 4906);
         ListView_SetExtendedListViewStyle(list, LVS_EX_FULLROWSELECT | LVS_EX_DOUBLEBUFFER);
         RECT rect;

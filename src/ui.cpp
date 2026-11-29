@@ -108,6 +108,34 @@ int ShowMessage(HWND owner, UINT id, UINT flags) {
     return MessageBoxW(owner, text.c_str(), title.c_str(), flags);
 }
 
+void CenterWindow(HWND window) {
+    RECT rect;
+    if (!GetWindowRect(window, &rect)) return;
+    MONITORINFO info = {};
+    info.cbSize = sizeof(info);
+    RECT area;
+    HWND owner = GetWindow(window, GW_OWNER);
+    if (owner) owner = GetAncestor(owner, GA_ROOT);
+    if (owner && IsWindowVisible(owner) && !IsIconic(owner)) {
+        GetWindowRect(owner, &area);
+        GetMonitorInfoW(MonitorFromWindow(owner, MONITOR_DEFAULTTONEAREST), &info);
+    } else {
+        POINT cursor;
+        GetCursorPos(&cursor);
+        GetMonitorInfoW(MonitorFromPoint(cursor, MONITOR_DEFAULTTONEAREST), &info);
+        area = info.rcWork;
+    }
+    int width = rect.right - rect.left;
+    int height = rect.bottom - rect.top;
+    int x = area.left + (area.right - area.left - width) / 2;
+    int y = area.top + (area.bottom - area.top - height) / 2;
+    if (x + width > info.rcWork.right) x = info.rcWork.right - width;
+    if (y + height > info.rcWork.bottom) y = info.rcWork.bottom - height;
+    if (x < info.rcWork.left) x = info.rcWork.left;
+    if (y < info.rcWork.top) y = info.rcWork.top;
+    SetWindowPos(window, nullptr, x, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+}
+
 void OpenUrl(const wchar_t* com, const wchar_t* de) {
     ShellExecuteW(nullptr, L"open", AppSettings().Text(CoreLanguage) == L"de-de" ? de : com, nullptr, nullptr, SW_SHOWNORMAL);
 }
