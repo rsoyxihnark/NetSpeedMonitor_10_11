@@ -2,10 +2,13 @@
 #include "version.h"
 #include <shellapi.h>
 #include <shlwapi.h>
+#include <netcon.h>
 
 namespace {
 
 const wchar_t kCloseCheck[] = L"{783633D3-A299-4891-B8C0-96DB3E07C412}";
+const GUID kConnectionManager = {0xba126ad1, 0x2166, 0x11d1, {0xb1, 0xd0, 0x00, 0x80, 0x5f, 0xc1, 0x27, 0x0e}};
+const GUID kConnectionManagerIid = {0xc08956a2, 0x1cd3, 0x11d1, {0xb1, 0xc5, 0x00, 0x80, 0x5f, 0xc1, 0x27, 0x0e}};
 
 void Explore(const wchar_t* folder) {
     ShellExecuteW(nullptr, L"open", L"explorer.exe", folder, nullptr, SW_SHOWNORMAL);
@@ -27,6 +30,59 @@ void StepInterface() {
     AppSettings().SetText(CoreInterface, adapters[next].name);
     AppSettings().Save();
     RefreshBand();
+}
+
+void SwitchAdminState(const wchar_t* connection, bool enable) {
+    wchar_t netsh[MAX_PATH];
+    UINT length = GetSystemDirectoryW(netsh, MAX_PATH);
+    if (!length || length >= MAX_PATH - 16) return;
+    lstrcatW(netsh, L"\\netsh.exe");
+    std::wstring arguments = std::wstring(L"interface set interface name=\"") + connection + L"\" admin=" + (enable ? L"enabled" : L"disabled");
+    SHELLEXECUTEINFOW info = {};
+    info.cbSize = sizeof(info);
+    info.fMask = SEE_MASK_NOASYNC;
+    info.lpVerb = L"runas";
+    info.lpFile = netsh;
+    info.lpParameters = arguments.c_str();
+    info.nShow = SW_HIDE;
+    ShellExecuteExW(&info);
+}
+
+void ToggleInterface() {
+    std::wstring name = AppSettings().Text(CoreInterface);
+    if (name.empty()) return;
+    HRESULT init = CoInitialize(nullptr);
+    INetConnectionManager* manager = nullptr;
+    if (FAILED(CoCreateInstance(kConnectionManager, nullptr, CLSCTX_LOCAL_SERVER | CLSCTX_NO_CODE_DOWNLOAD, kConnectionManagerIid, (void**)&manager)) || !manager) {
+        ThemeScope scope;
+        MessageBoxW(nullptr, L"NetConnectionManager failed", L"NetSpeedMonitor", MB_OK | MB_ICONERROR);
+    } else {
+        IEnumNetConnection* list = nullptr;
+        if (SUCCEEDED(manager->EnumConnections(NCME_DEFAULT, &list)) && list) {
+            INetConnection* connection = nullptr;
+            ULONG fetched = 0;
+            bool found = false;
+            while (!found && list->Next(1, &connection, &fetched) == S_OK && fetched == 1 && connection) {
+                NETCON_PROPERTIES* props = nullptr;
+                if (SUCCEEDED(connection->GetProperties(&props)) && props) {
+                    if (props->pszwDeviceName && name == props->pszwDeviceName) {
+                        found = true;
+                        bool enable = props->Status != NCS_CONNECTED;
+                        HRESULT result = enable ? connection->Connect() : connection->Disconnect();
+                        if (FAILED(result) && result != HRESULT_FROM_WIN32(ERROR_RETRY) && props->pszwName) SwitchAdminState(props->pszwName, enable);
+                    }
+                    CoTaskMemFree(props->pszwName);
+                    CoTaskMemFree(props->pszwDeviceName);
+                    CoTaskMemFree(props);
+                }
+                connection->Release();
+                connection = nullptr;
+            }
+            list->Release();
+        }
+        manager->Release();
+    }
+    if (SUCCEEDED(init)) CoUninitialize();
 }
 
 void Step(SettingId id, int count) {
@@ -129,6 +185,7 @@ void RunDoubleClick(HWND owner) {
     case 10: RunCommand(owner, CmdNetworkConnections); break;
     case 11: RunCommand(owner, CmdNetworkExplorer); break;
     case 12: StepInterface(); break;
+    case 13: ToggleInterface(); break;
     case 14: Step(CoreBitrate, 10); break;
     case 15: Step(CorePrecision, 4); break;
     case 16: RunCommand(owner, CmdClose); break;

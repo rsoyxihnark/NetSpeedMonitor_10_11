@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.0.2
+
+- Fixed the Double Click action Change Network Interface Status doing nothing instead of turning the network interface off and on
+- Change Network Interface Status asks for administrator permission when Windows does not allow the change without it
+
 ## 3.0.1
 
 - Fixed the NetSpeedMonitor windows opening in the top left corner of the screen instead of the middle
