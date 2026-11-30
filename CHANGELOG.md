@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.1.4
+
+- The Precision box in the General tab now shows how the speed will look, such as 12.34, instead of the number of decimals
+
 ## 3.1.3
 
 - Fixed the font quality box in the Layout tab cutting off choices such as Nonantialiased

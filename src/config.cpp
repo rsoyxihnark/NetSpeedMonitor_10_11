@@ -18,6 +18,7 @@ const Language kLanguages[5] = {
 namespace {
 
 const int kDelays[] = {0, 100, 250, 500, 750, 1000, 1500, 2000, 3000, 5000};
+const wchar_t* const kPrecisionSamples[4] = {L"12", L"12.3", L"12.34", L"12.345"};
 
 const UINT kReload = WM_APP + 20;
 const int kDatabaseLinks[] = {4309, 4310, 4311, 4312, 4313};
@@ -116,7 +117,7 @@ INT_PTR CALLBACK GeneralProc(HWND dialog, UINT message, WPARAM wparam, LPARAM lp
         for (int i = 0; i < 10; ++i) AddItem(dialog, 4106, kUnits[i].name, i);
         SelectData(dialog, 4106, settings.Int(CoreBitrate));
         Clear(dialog, 4108);
-        for (int i = 0; i < 4; ++i) AddItem(dialog, 4108, std::to_wstring(i), i);
+        for (int i = 0; i < 4; ++i) AddItem(dialog, 4108, kPrecisionSamples[i], i);
         SelectData(dialog, 4108, settings.Int(CorePrecision));
         Check(dialog, 4109, settings.Int(CoreMonitoring) == 1);
         Clear(dialog, 4112);
