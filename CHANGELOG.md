@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.1.5
+
+- Precision in the General tab is now called Detail
+- The Double Click action Change Precision is now called Change Detail
+
 ## 3.1.4
 
 - The Precision box in the General tab now shows how the speed will look, such as 12.34, instead of the number of decimals

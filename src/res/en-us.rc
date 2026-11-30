@@ -57,7 +57,7 @@ BEGIN
     CONTROL "", 4104, "Button", 0x50010040, 177, 17, 21, 14, 0x0
     CONTROL "Bitrate:", 4105, "Static", 0x50020000, 12, 37, 25, 8, 0x0
     CONTROL "", 4106, "ComboBox", 0x50210003, 60, 36, 42, 30, 0x0
-    CONTROL "Precision:", 4107, "Static", 0x50020000, 12, 55, 32, 8, 0x0
+    CONTROL "Detail:", 4107, "Static", 0x50020000, 12, 55, 22, 8, 0x0
     CONTROL "", 4108, "ComboBox", 0x50210003, 60, 54, 42, 30, 0x0
     CONTROL "Turn Monitoring On", 4109, "Button", 0x50010003, 114, 36, 81, 10, 0x0
     CONTROL "Application Settings", 4110, "Button", 0x50000007, 6, 78, 198, 48, 0x0
@@ -323,7 +323,7 @@ BEGIN
     6313, "Change Network Interface"
     6314, "Change Network Interface Status"
     6315, "Change Bitrate"
-    6316, "Change Precision"
+    6316, "Change Detail"
     6317, "Close Toolbar"
     6400, "Layout"
     6401, "Default"
