@@ -28,9 +28,9 @@ BEGIN
     CONTROL ">", 4103, "Button", 0x50010000, 162, 17, 12, 14, 0x0
     CONTROL "", 4104, "Button", 0x50010040, 177, 17, 21, 14, 0x0
     CONTROL "Bitrate:", 4105, "Static", 0x50020000, 12, 37, 25, 8, 0x0
-    CONTROL "", 4106, "ComboBox", 0x50210003, 60, 36, 36, 30, 0x0
+    CONTROL "", 4106, "ComboBox", 0x50210003, 60, 36, 42, 30, 0x0
     CONTROL "Precisión:", 4107, "Static", 0x50020000, 12, 55, 32, 8, 0x0
-    CONTROL "", 4108, "ComboBox", 0x50210003, 60, 54, 36, 30, 0x0
+    CONTROL "", 4108, "ComboBox", 0x50210003, 60, 54, 42, 30, 0x0
     CONTROL "Activar Monitoreo", 4109, "Button", 0x50010003, 114, 36, 73, 10, 0x0
     CONTROL "Configuración de aplicaciones", 4110, "Button", 0x50000007, 6, 78, 198, 48, 0x0
     CONTROL "Idioma:", 4111, "Static", 0x50020000, 12, 91, 28, 8, 0x0
@@ -45,19 +45,19 @@ STYLE 0x48c00048
 FONT 9, "Segoe UI", 400, 0, 0x1
 BEGIN
     CONTROL "Fuente", 4200, "Button", 0x50000007, 6, 6, 198, 48, 0x0
-    CONTROL "", 4201, "ComboBox", 0x50210103, 12, 18, 72, 30, 0x0
-    CONTROL "", 4202, "ComboBox", 0x50210003, 90, 18, 30, 30, 0x0
-    CONTROL "", 4203, "ComboBox", 0x50210003, 126, 18, 48, 30, 0x0
+    CONTROL "", 4201, "ComboBox", 0x50210103, 12, 18, 70, 30, 0x0
+    CONTROL "", 4202, "ComboBox", 0x50210003, 86, 18, 24, 30, 0x0
+    CONTROL "", 4203, "ComboBox", 0x50210003, 114, 18, 62, 30, 0x0
     CONTROL "", 4204, "Static", 0x5000010d, 180, 18, 15, 13, 0x0
     CONTROL "Glowsize:", 4205, "Static", 0x50020000, 12, 37, 34, 8, 0x0
     CONTROL "", 4206, "ComboBox", 0x50210003, 54, 36, 30, 30, 0x0
     CONTROL "Bold", 4207, "Button", 0x50010003, 90, 36, 29, 10, 0x0
-    CONTROL "Posición Interna", 4208, "Button", 0x50000007, 6, 60, 90, 48, 0x0
+    CONTROL "Posición Interna", 4208, "Button", 0x50000007, 6, 60, 96, 48, 0x0
     CONTROL "Horizontal:", 4209, "Static", 0x50020000, 12, 72, 36, 8, 0x0
-    CONTROL "", 4210, "ComboBox", 0x50210003, 12, 84, 36, 30, 0x0
-    CONTROL "Vertical:", 4211, "Static", 0x50020000, 54, 72, 30, 8, 0x0
-    CONTROL "", 4212, "ComboBox", 0x50210003, 54, 84, 36, 30, 0x0
-    CONTROL "Valor de Ancho", 4213, "Button", 0x50000007, 6, 114, 90, 30, 0x0
+    CONTROL "", 4210, "ComboBox", 0x50210003, 52, 71, 46, 30, 0x0
+    CONTROL "Vertical:", 4211, "Static", 0x50020000, 12, 90, 30, 8, 0x0
+    CONTROL "", 4212, "ComboBox", 0x50210003, 52, 89, 46, 30, 0x0
+    CONTROL "Valor de Ancho", 4213, "Button", 0x50000007, 6, 114, 96, 30, 0x0
     CONTROL "", 4214, "ComboBox", 0x50210003, 12, 126, 36, 30, 0x0
     CONTROL "Otros Ajustes", 4215, "Button", 0x50000007, 108, 60, 96, 84, 0x0
     CONTROL "Mostrar Bitrate", 4216, "Button", 0x50010003, 114, 72, 64, 10, 0x0

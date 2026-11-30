@@ -1,5 +1,14 @@
 # Changelog
 
+## 3.1.3
+
+- Fixed the font quality box in the Layout tab cutting off choices such as Nonantialiased
+- Fixed choices such as Izquierda and Середина being cut off under Inner Position in the Layout tab
+- Horizontal and Vertical under Inner Position in the Layout tab now sit on their own lines with wider boxes
+- Fixed some Italian and Russian Double Click actions being cut off in the General tab
+- The Bitrate and Precision boxes in the General tab are now a little wider so MiB/min fits
+- Value Width in the Layout tab now starts at 4 instead of 6, so the toolbar is narrower with less empty space before the speeds
+
 ## 3.1.2
 
 - The toolbar now shows D↓ in front of the download speed and U↑ in front of the upload speed instead of the arrows alone

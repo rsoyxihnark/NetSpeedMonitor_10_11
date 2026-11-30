@@ -44,7 +44,7 @@ const Spec kSpecs[SettingCount] = {
     {L"layout.bold", false, 0, 0, 1, true},
     {L"layout.poshor", false, 1, 0, 2, true},
     {L"layout.posver", false, 1, 0, 2, true},
-    {L"layout.valuewidth", false, 6, 4, 10, true},
+    {L"layout.valuewidth", false, 4, 4, 10, true},
     {L"layout.bitrate", false, 1, 0, 1, true},
     {L"layout.changeorder", false, 1, 0, 1, true},
     {L"layout.alignment", false, 0, 0, 1, true},
