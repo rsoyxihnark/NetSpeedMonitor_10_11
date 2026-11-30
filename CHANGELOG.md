@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.1.1
+
+- The toolbar now shows the download speed on the top line and the upload speed on the bottom line
+- Change Line Order in the Layout tab now puts the upload speed on the top line and the download speed on the bottom line
+- The toolbar and its Tooltip now show speeds in Mbit/s instead of kbit/s
+
 ## 3.1.0
 
 - The NetSpeedMonitor windows have a new Windows 11 look, with bold headings instead of the old boxes around each group of settings

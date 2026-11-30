@@ -208,7 +208,7 @@ INT_PTR CALLBACK LayoutProc(HWND dialog, UINT message, WPARAM wparam, LPARAM lpa
         for (int width = 4; width <= 10; ++width) AddItem(dialog, 4214, std::to_wstring(width), width);
         SelectData(dialog, 4214, settings.Int(LayoutValueWidth));
         Check(dialog, 4216, settings.Int(LayoutBitrate) == 1);
-        Check(dialog, 4217, settings.Int(LayoutChangeOrder) == 1);
+        Check(dialog, 4217, settings.Int(LayoutChangeOrder) == 0);
         Check(dialog, 4218, settings.Int(LayoutAlignment) == 1);
         SetDlgItemTextW(dialog, 4220, settings.Text(LayoutTextRecv).c_str());
         SetDlgItemTextW(dialog, 4222, settings.Text(LayoutTextSent).c_str());
@@ -254,7 +254,7 @@ INT_PTR CALLBACK LayoutProc(HWND dialog, UINT message, WPARAM wparam, LPARAM lpa
             settings.SetInt(LayoutPosVer, (int)SelectedData(dialog, 4212, settings.Int(LayoutPosVer)));
             settings.SetInt(LayoutValueWidth, (int)SelectedData(dialog, 4214, settings.Int(LayoutValueWidth)));
             settings.SetInt(LayoutBitrate, Checked(dialog, 4216) ? 1 : 0);
-            settings.SetInt(LayoutChangeOrder, Checked(dialog, 4217) ? 1 : 0);
+            settings.SetInt(LayoutChangeOrder, Checked(dialog, 4217) ? 0 : 1);
             settings.SetInt(LayoutAlignment, Checked(dialog, 4218) ? 1 : 0);
             wchar_t text[32];
             GetDlgItemTextW(dialog, 4220, text, 32);
