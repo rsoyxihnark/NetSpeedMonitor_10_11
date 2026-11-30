@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.1.2
+
+- The toolbar now shows D↓ in front of the download speed and U↑ in front of the upload speed instead of the arrows alone
+- Fixed long Network Interface names and other entries being cut off when a list is opened in the NetSpeedMonitor windows
+
 ## 3.1.1
 
 - The toolbar now shows the download speed on the top line and the upload speed on the bottom line

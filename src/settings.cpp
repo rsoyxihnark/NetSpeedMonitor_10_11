@@ -201,8 +201,8 @@ void Settings::Defaults(bool all) {
     PathAppendW(database, L"data.db");
     texts[TrafficDatabase] = database;
     texts[LayoutFont] = L"Segoe UI";
-    texts[LayoutTextSent] = L"\x2191";
-    texts[LayoutTextRecv] = L"\x2193";
+    texts[LayoutTextSent] = L"U\x2191";
+    texts[LayoutTextRecv] = L"D\x2193";
     values[LayoutColor] = (int)DefaultTextColor();
 }
 

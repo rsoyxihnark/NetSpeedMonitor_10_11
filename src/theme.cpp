@@ -936,6 +936,34 @@ void Theme(HWND child) {
     }
 }
 
+void FitDropdown(HWND combo) {
+    wchar_t name[16] = L"";
+    GetClassNameW(combo, name, 16);
+    if (lstrcmpiW(name, L"ComboBox")) return;
+    int count = (int)SendMessageW(combo, CB_GETCOUNT, 0, 0);
+    if (count <= 0) return;
+    HDC dc = GetDC(combo);
+    HGDIOBJ old = SelectObject(dc, (HFONT)SendMessageW(combo, WM_GETFONT, 0, 0));
+    int widest = 0;
+    for (int i = 0; i < count; ++i) {
+        LRESULT length = SendMessageW(combo, CB_GETLBTEXTLEN, i, 0);
+        if (length <= 0) continue;
+        std::wstring text(length, L'\0');
+        SendMessageW(combo, CB_GETLBTEXT, i, (LPARAM)&text[0]);
+        SIZE size = {};
+        GetTextExtentPoint32W(dc, text.c_str(), (int)length, &size);
+        if (size.cx > widest) widest = size.cx;
+    }
+    SelectObject(dc, old);
+    ReleaseDC(combo, dc);
+    widest += Scale(combo, 12) + 2 * GetSystemMetrics(SM_CXEDGE);
+    if (count > (int)SendMessageW(combo, CB_GETMINVISIBLE, 0, 0)) widest += GetSystemMetrics(SM_CXVSCROLL);
+    RECT rect;
+    GetWindowRect(combo, &rect);
+    if (widest < rect.right - rect.left) widest = rect.right - rect.left;
+    SendMessageW(combo, CB_SETDROPPEDWIDTH, widest, 0);
+}
+
 }
 
 FARPROC ComctlProc(const char* name) {
@@ -1075,6 +1103,9 @@ INT_PTR DarkMessage(HWND dialog, UINT message, WPARAM wparam, LPARAM lparam) {
         return 0;
     case WM_WINDOWPOSCHANGING:
         FitPage(dialog, (WINDOWPOS*)lparam);
+        return 0;
+    case WM_COMMAND:
+        if (HIWORD(wparam) == CBN_DROPDOWN && lparam) FitDropdown((HWND)lparam);
         return 0;
     }
     const Palette& p = Colors();
