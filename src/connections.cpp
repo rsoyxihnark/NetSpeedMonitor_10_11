@@ -6,6 +6,7 @@
 #include <shellapi.h>
 #include <windowsx.h>
 #include <cstdio>
+#include <algorithm>
 #include <map>
 
 namespace {
@@ -19,6 +20,7 @@ HWND g_connections = nullptr;
 bool g_winsock = false;
 
 struct Entry {
+    std::wstring key;
     std::wstring process;
     std::wstring path;
     DWORD pid;
@@ -27,10 +29,16 @@ struct Entry {
     std::wstring state;
 };
 
+struct NoCase {
+    bool operator()(const std::wstring& a, const std::wstring& b) const { return lstrcmpiW(a.c_str(), b.c_str()) < 0; }
+};
+
 std::vector<Entry> g_entries;
 ListSort g_connectionsSort;
 HIMAGELIST g_images = nullptr;
 std::map<std::wstring, int> g_icons;
+std::map<std::wstring, int, NoCase> g_groups;
+int g_nextGroup = 1;
 
 HIMAGELIST CreateImages() {
     typedef HIMAGELIST(WINAPI * Create)(int, int, UINT, int, int);
@@ -93,6 +101,12 @@ std::wstring HostName() {
     wchar_t wide[256];
     MultiByteToWideChar(CP_ACP, 0, name, -1, wide, 256);
     return wide;
+}
+
+std::wstring Key(const wchar_t* protocol, DWORD pid, DWORD localAddress, DWORD localPort, DWORD remoteAddress, DWORD remotePort) {
+    wchar_t text[96];
+    swprintf(text, 96, L"%ls %lu %lu %lu %lu %lu", protocol, pid, localAddress, localPort, remoteAddress, remotePort);
+    return text;
 }
 
 std::wstring Endpoint(DWORD address, DWORD port, bool resolve, const char* protocol) {
@@ -169,6 +183,7 @@ void Collect(HWND dialog) {
                 if (open && !unconnected) continue;
                 Entry entry;
                 Describe(row.dwOwningPid, cache, entry);
+                entry.key = Key(L"TCP", row.dwOwningPid, row.dwLocalAddr, row.dwLocalPort, open ? 0 : row.dwRemoteAddr, open ? 0 : row.dwRemotePort);
                 entry.local = Endpoint(row.dwLocalAddr, row.dwLocalPort, resolve, "tcp");
                 entry.remote = open ? L"" : Endpoint(row.dwRemoteAddr, row.dwRemotePort, resolve, "tcp");
                 entry.state = std::wstring(L"TCP ") + TcpState(row.dwState);
@@ -184,6 +199,7 @@ void Collect(HWND dialog) {
                 const MIB_UDPROW_OWNER_PID& row = table->table[i];
                 Entry entry;
                 Describe(row.dwOwningPid, cache, entry);
+                entry.key = Key(L"UDP", row.dwOwningPid, row.dwLocalAddr, row.dwLocalPort, 0, 0);
                 entry.local = Endpoint(row.dwLocalAddr, row.dwLocalPort, resolve, "udp");
                 entry.state = L"UDP";
                 g_entries.push_back(entry);
@@ -196,36 +212,158 @@ void Collect(HWND dialog) {
     settings.SetInt(ConnectionsHostnames, resolve);
 }
 
+std::wstring GroupName(const Entry& entry) {
+    return entry.process.empty() ? Str(6801) + L" " + std::to_wstring(entry.pid) : entry.process;
+}
+
+std::wstring GroupTitle(const std::wstring& name, int count) {
+    wchar_t text[128];
+    std::wstring format = Str(count == 1 ? 6805 : 6806);
+    if (count == 1) swprintf(text, 128, format.c_str(), name.c_str());
+    else swprintf(text, 128, format.c_str(), name.c_str(), count);
+    return text;
+}
+
+void SetGroupTitle(HWND list, int id, const std::wstring& title) {
+    LVGROUP group = {};
+    group.cbSize = sizeof(group);
+    group.mask = LVGF_HEADER;
+    group.pszHeader = (LPWSTR)title.c_str();
+    ListView_SetGroupInfo(list, id, &group);
+}
+
+void UpdateGroups(HWND list) {
+    std::map<std::wstring, int, NoCase> counts;
+    for (const Entry& entry : g_entries) ++counts[GroupName(entry)];
+    for (auto group = g_groups.begin(); group != g_groups.end();) {
+        if (counts.count(group->first)) {
+            ++group;
+            continue;
+        }
+        ListView_RemoveGroup(list, group->second);
+        group = g_groups.erase(group);
+    }
+    for (const auto& count : counts) {
+        std::wstring title = GroupTitle(count.first, count.second);
+        auto found = g_groups.find(count.first);
+        if (found != g_groups.end()) {
+            SetGroupTitle(list, found->second, title);
+            continue;
+        }
+        int id = g_nextGroup++;
+        found = g_groups.emplace(count.first, id).first;
+        LVGROUP group = {};
+        group.cbSize = sizeof(group);
+        group.mask = LVGF_HEADER | LVGF_GROUPID | LVGF_STATE;
+        group.pszHeader = (LPWSTR)title.c_str();
+        group.iGroupId = id;
+        group.stateMask = LVGS_COLLAPSIBLE;
+        group.state = LVGS_COLLAPSIBLE;
+        ListView_InsertGroup(list, (int)std::distance(g_groups.begin(), found), &group);
+    }
+}
+
+void SetCell(HWND list, int item, int column, const std::wstring& now, const std::wstring& before) {
+    if (now != before) ListView_SetItemText(list, item, column, (LPWSTR)now.c_str());
+}
+
+std::vector<std::pair<std::wstring, int>> Anchors(HWND list) {
+    std::vector<std::pair<std::wstring, int>> anchors;
+    RECT client;
+    GetClientRect(list, &client);
+    POINT cursor;
+    GetCursorPos(&cursor);
+    ScreenToClient(list, &cursor);
+    if (PtInRect(&client, cursor)) {
+        LVHITTESTINFO hit = {};
+        hit.pt = cursor;
+        int item = ListView_HitTest(list, &hit);
+        int entry = EntryAt(list, item);
+        RECT row;
+        if (entry >= 0 && ListView_GetItemRect(list, item, &row, LVIR_BOUNDS)) anchors.emplace_back(g_entries[entry].key, row.top);
+    }
+    std::vector<std::pair<int, std::wstring>> visible;
+    int count = ListView_GetItemCount(list);
+    for (int i = 0; i < count; ++i) {
+        RECT row;
+        int entry = EntryAt(list, i);
+        if (entry < 0 || !ListView_GetItemRect(list, i, &row, LVIR_BOUNDS)) continue;
+        if (row.bottom > client.top && row.top < client.bottom && row.bottom > row.top) visible.emplace_back(row.top, g_entries[entry].key);
+    }
+    std::sort(visible.begin(), visible.end());
+    for (const auto& row : visible) anchors.emplace_back(row.second, row.first);
+    return anchors;
+}
+
+void KeepPlace(HWND list, const std::vector<std::pair<std::wstring, int>>& anchors) {
+    if (anchors.empty()) return;
+    std::map<std::wstring, int> items;
+    int count = ListView_GetItemCount(list);
+    for (int i = 0; i < count; ++i) {
+        int entry = EntryAt(list, i);
+        if (entry >= 0) items.emplace(g_entries[entry].key, i);
+    }
+    for (const auto& anchor : anchors) {
+        auto found = items.find(anchor.first);
+        RECT row;
+        if (found == items.end() || !ListView_GetItemRect(list, found->second, &row, LVIR_BOUNDS)) continue;
+        if (row.top != anchor.second) ListView_Scroll(list, 0, row.top - anchor.second);
+        return;
+    }
+}
+
 void Fill(HWND dialog) {
     HWND list = GetDlgItem(dialog, 4906);
-    int selected = EntryAt(list, ListView_GetNextItem(list, -1, LVNI_SELECTED));
-    std::wstring key;
-    if (selected >= 0) key = std::to_wstring(g_entries[selected].pid) + g_entries[selected].local + g_entries[selected].remote;
-    int top = ListView_GetTopIndex(list);
+    std::vector<std::pair<std::wstring, int>> anchors = Anchors(list);
+    std::vector<Entry> old;
+    old.swap(g_entries);
     Collect(dialog);
+    std::map<std::wstring, size_t> fresh;
+    for (size_t i = 0; i < g_entries.size(); ++i) fresh.emplace(g_entries[i].key, i);
+    std::vector<bool> placed(g_entries.size(), false);
     SendMessageW(list, WM_SETREDRAW, FALSE, 0);
-    ListView_DeleteAllItems(list);
+    for (int i = ListView_GetItemCount(list) - 1; i >= 0; --i) {
+        LVITEMW item = {};
+        item.mask = LVIF_PARAM;
+        item.iItem = i;
+        ListView_GetItem(list, &item);
+        auto found = item.lParam >= 0 && item.lParam < (LPARAM)old.size() ? fresh.find(old[item.lParam].key) : fresh.end();
+        if (found == fresh.end() || placed[found->second] || old[item.lParam].path != g_entries[found->second].path) {
+            ListView_DeleteItem(list, i);
+            continue;
+        }
+        const Entry& before = old[item.lParam];
+        const Entry& now = g_entries[found->second];
+        placed[found->second] = true;
+        item.lParam = (LPARAM)found->second;
+        ListView_SetItem(list, &item);
+        SetCell(list, i, 0, now.process, before.process);
+        SetCell(list, i, 2, now.local, before.local);
+        SetCell(list, i, 3, now.remote, before.remote);
+        SetCell(list, i, 4, now.state, before.state);
+    }
+    UpdateGroups(list);
     for (size_t i = 0; i < g_entries.size(); ++i) {
+        if (placed[i]) continue;
         const Entry& entry = g_entries[i];
         std::wstring pid = std::to_wstring(entry.pid);
+        int at = ListView_GetItemCount(list);
         LVITEMW item = {};
-        item.mask = LVIF_TEXT | LVIF_PARAM | LVIF_IMAGE;
-        item.iItem = (int)i;
+        item.mask = LVIF_TEXT | LVIF_PARAM | LVIF_IMAGE | LVIF_GROUPID;
+        item.iItem = at;
         item.lParam = (LPARAM)i;
         item.iImage = IconIndex(entry.path);
+        item.iGroupId = g_groups[GroupName(entry)];
         item.pszText = (LPWSTR)entry.process.c_str();
-        ListView_InsertItem(list, &item);
-        ListView_SetItemText(list, (int)i, 1, (LPWSTR)pid.c_str());
-        ListView_SetItemText(list, (int)i, 2, (LPWSTR)entry.local.c_str());
-        ListView_SetItemText(list, (int)i, 3, (LPWSTR)entry.remote.c_str());
-        ListView_SetItemText(list, (int)i, 4, (LPWSTR)entry.state.c_str());
-        if (!key.empty() && key == pid + entry.local + entry.remote) ListView_SetItemState(list, (int)i, LVIS_SELECTED | LVIS_FOCUSED, LVIS_SELECTED | LVIS_FOCUSED);
+        at = ListView_InsertItem(list, &item);
+        if (at < 0) continue;
+        ListView_SetItemText(list, at, 1, (LPWSTR)pid.c_str());
+        ListView_SetItemText(list, at, 2, (LPWSTR)entry.local.c_str());
+        ListView_SetItemText(list, at, 3, (LPWSTR)entry.remote.c_str());
+        ListView_SetItemText(list, at, 4, (LPWSTR)entry.state.c_str());
     }
     SortList(list, g_connectionsSort, -1);
-    if (top > 0 && top < (int)g_entries.size()) {
-        RECT row;
-        if (ListView_GetItemRect(list, 0, &row, LVIR_BOUNDS)) ListView_Scroll(list, 0, top * (row.bottom - row.top));
-    }
+    KeepPlace(list, anchors);
     ListView_SetColumnWidth(list, 4, LVSCW_AUTOSIZE_USEHEADER);
     SendMessageW(list, WM_SETREDRAW, TRUE, 0);
     InvalidateRect(list, nullptr, TRUE);
@@ -296,6 +434,9 @@ INT_PTR CALLBACK ConnectionsProc(HWND dialog, UINT message, WPARAM wparam, LPARA
         CenterWindow(dialog);
         HWND list = GetDlgItem(dialog, 4906);
         ListView_SetExtendedListViewStyle(list, LVS_EX_FULLROWSELECT | LVS_EX_DOUBLEBUFFER);
+        g_entries.clear();
+        g_groups.clear();
+        ListView_EnableGroupView(list, TRUE);
         g_images = CreateImages();
         if (g_images) ListView_SetImageList(list, g_images, LVSIL_SMALL);
         RECT rect;
@@ -346,10 +487,12 @@ INT_PTR CALLBACK ConnectionsProc(HWND dialog, UINT message, WPARAM wparam, LPARA
         return TRUE;
     case WM_NOTIFY: {
         NMHDR* header = (NMHDR*)lparam;
-        if (header->idFrom == 4906 && header->code == LVN_COLUMNCLICK) {
+        if (header->idFrom != 4906) break;
+        if (header->code == LVN_COLUMNCLICK) {
             SortList(header->hwndFrom, g_connectionsSort, ((NMLISTVIEW*)lparam)->iSubItem);
             return TRUE;
         }
+        if (DarkGroupDraw(dialog, lparam)) return TRUE;
         break;
     }
     case WM_DESTROY:
@@ -358,6 +501,8 @@ INT_PTR CALLBACK ConnectionsProc(HWND dialog, UINT message, WPARAM wparam, LPARA
         g_connections = nullptr;
         g_images = nullptr;
         g_icons.clear();
+        g_groups.clear();
+        g_entries.clear();
         break;
     }
     return FALSE;

@@ -11,12 +11,15 @@ bool g_rounded = false;
 POINT g_anchor = {0, 0};
 SIZE g_shown = {0, 0};
 
-const int kColumns = 5;
-
 struct Content {
     std::wstring title;
-    std::wstring rows[3][kColumns];
-    int rowCount = 0;
+    bool live = false;
+    std::wstring arrow[2];
+    std::wstring speed[2];
+    std::wstring unit;
+    std::wstring label[2];
+    std::wstring head[3];
+    std::wstring cells[2][3];
     std::wstring footer;
 };
 
@@ -25,7 +28,7 @@ Content g_content;
 bool DarkMode() {
     DWORD light = 1;
     DWORD size = sizeof(light);
-    RegGetValueW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize", L"AppsUseLightTheme", RRF_RT_REG_DWORD, nullptr, &light, &size);
+    RegGetValueW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize", L"SystemUsesLightTheme", RRF_RT_REG_DWORD, nullptr, &light, &size);
     return light == 0;
 }
 
@@ -34,17 +37,29 @@ COLORREF BorderColor(bool dark) {
 }
 
 COLORREF RuleColor(bool dark) {
-    return dark ? RGB(62, 62, 62) : RGB(229, 229, 229);
+    return dark ? RGB(64, 64, 64) : RGB(229, 229, 229);
 }
 
-HFONT TipFont(bool bold) {
+HFONT TipFont(int weight, int percent) {
     NONCLIENTMETRICSW metrics = {};
     metrics.cbSize = sizeof(metrics);
     SystemParametersInfoW(SPI_GETNONCLIENTMETRICS, sizeof(metrics), &metrics, 0);
     LOGFONTW font = metrics.lfStatusFont;
-    if (bold) font.lfWeight = FW_SEMIBOLD;
+    font.lfWeight = weight;
+    font.lfHeight = MulDiv(font.lfHeight, percent, 100);
     return CreateFontIndirectW(&font);
 }
+
+struct Fonts {
+    HFONT normal = TipFont(FW_NORMAL, 100);
+    HFONT bold = TipFont(FW_SEMIBOLD, 100);
+    HFONT big = TipFont(FW_SEMIBOLD, 170);
+    ~Fonts() {
+        DeleteObject(normal);
+        DeleteObject(bold);
+        DeleteObject(big);
+    }
+};
 
 std::wstring Uptime() {
     ULONGLONG seconds = GetTickCount64() / 1000;
@@ -57,14 +72,20 @@ std::wstring Uptime() {
 std::wstring Rate(double bytes) {
     const Unit& unit = kUnits[AppSettings().Int(CoreBitrate)];
     wchar_t text[64];
-    swprintf(text, 64, L"%.2f %ls", bytes * unit.factor, unit.name);
+    swprintf(text, 64, L"%.2f", bytes * unit.factor);
     return text;
 }
 
 std::wstring Amount(double bytes, bool giga) {
     wchar_t text[64];
-    if (giga) swprintf(text, 64, L"%.2f", bytes / 1073741824.0);
-    else swprintf(text, 64, L"%.0f", floor(bytes / 1048576.0));
+    if (giga) swprintf(text, 64, L"%.2f GB", bytes / 1073741824.0);
+    else swprintf(text, 64, L"%.0f MB", floor(bytes / 1048576.0));
+    return text;
+}
+
+std::wstring Label(UINT id) {
+    std::wstring text = Str(id);
+    while (!text.empty() && (text.back() == L':' || text.back() == L' ')) text.pop_back();
     return text;
 }
 
@@ -90,18 +111,21 @@ void Build() {
         stored = stored && AppDatabase().Totals(monitor.Name(), now.wYear, now.wMonth, now.wDay, today[0], today[1]);
         double rate[2] = {monitor.SentRate(), monitor.RecvRate()};
         double session[2] = {monitor.SessionSent(), monitor.SessionRecv()};
-        content.rows[0][0] = giga ? L"GB" : L"MB";
-        content.rows[0][2] = Str(6202);
-        content.rows[0][3] = Str(6203);
-        content.rows[0][4] = Str(6204);
-        for (int r = 0; r < 2; ++r) {
-            content.rows[r + 1][0] = Str(6200 + r);
-            content.rows[r + 1][1] = Rate(rate[r]);
-            content.rows[r + 1][2] = stored ? Amount(month[r] + pending[r], giga) : L"-";
-            content.rows[r + 1][3] = stored ? Amount(today[r] + pending[r], giga) : L"-";
-            content.rows[r + 1][4] = Amount(session[r], giga);
+        bool swap = settings.Int(LayoutChangeOrder) == 1;
+        content.live = true;
+        content.unit = kUnits[settings.Int(CoreBitrate)].name;
+        content.head[0] = Str(6202);
+        content.head[1] = Str(6203);
+        content.head[2] = Str(6204);
+        for (int i = 0; i < 2; ++i) {
+            int r = (i == 0) == swap ? 1 : 0;
+            content.arrow[i] = r ? L"\x2193" : L"\x2191";
+            content.label[i] = Label(6200 + r);
+            content.speed[i] = Rate(rate[r]);
+            content.cells[i][0] = stored ? Amount(month[r] + pending[r], giga) : L"-";
+            content.cells[i][1] = stored ? Amount(today[r] + pending[r], giga) : L"-";
+            content.cells[i][2] = Amount(session[r], giga);
         }
-        content.rowCount = 3;
         content.footer = logging && !AppDatabase().Ready() ? Str(6206) : Uptime();
     }
     g_content = content;
@@ -113,52 +137,88 @@ SIZE TextSize(HDC dc, const std::wstring& text) {
     return size;
 }
 
+int Scale(HDC dc, int value) {
+    return MulDiv(value, GetDeviceCaps(dc, LOGPIXELSY), 96);
+}
+
 struct Metrics {
     int padX;
     int padY;
     int gap;
     int space;
+    int section;
     int line;
-    int column[kColumns];
+    int bigLine;
+    int bigAscent;
+    int smallAscent;
+    int arrowGap;
+    int speedNumber[2];
+    int speedWidth[2];
+    int unitWidth;
+    int arrowWidth;
+    int labelWidth;
+    int column[3];
     int content;
     SIZE total;
 };
 
-int Scale(HDC dc, int value) {
-    return MulDiv(value, GetDeviceCaps(dc, LOGPIXELSY), 96);
+int Larger(int a, int b) {
+    return a > b ? a : b;
 }
 
-Metrics Measure(HDC dc, HFONT normal, HFONT bold) {
+int SpeedStart(const Metrics& metrics) {
+    int start = Larger(metrics.speedWidth[0] + 3 * metrics.gap, metrics.content / 2);
+    if (start + metrics.speedWidth[1] > metrics.content) start = metrics.content - metrics.speedWidth[1];
+    return start;
+}
+
+Metrics Measure(HDC dc, const Fonts& fonts) {
     Metrics out = {};
-    out.padX = Scale(dc, 10);
-    out.padY = Scale(dc, 6);
-    out.gap = Scale(dc, 14);
-    out.space = Scale(dc, 4);
-    HGDIOBJ old = SelectObject(dc, bold);
+    out.padX = Scale(dc, 14);
+    out.padY = Scale(dc, 10);
+    out.gap = Scale(dc, 12);
+    out.space = Scale(dc, 3);
+    out.section = Scale(dc, 8);
+    out.arrowGap = Scale(dc, 4);
+    HGDIOBJ old = SelectObject(dc, fonts.bold);
     int title = TextSize(dc, g_content.title).cx;
-    SelectObject(dc, normal);
+    SelectObject(dc, fonts.normal);
     TEXTMETRICW text = {};
     GetTextMetricsW(dc, &text);
-    out.line = text.tmHeight + Scale(dc, 1);
-    int table = 0;
-    for (int c = 0; c < kColumns; ++c) {
-        for (int r = 0; r < g_content.rowCount; ++r) {
-            int width = TextSize(dc, g_content.rows[r][c]).cx;
-            if (width > out.column[c]) out.column[c] = width;
-        }
-        table += out.column[c] + (c ? out.gap : 0);
-    }
-    if (!g_content.rowCount) table = 0;
+    out.line = text.tmHeight + out.space;
+    out.smallAscent = text.tmAscent;
     int footer = g_content.footer.empty() ? 0 : TextSize(dc, g_content.footer).cx;
-    int cap = Scale(dc, 300);
-    out.content = table > footer ? table : footer;
-    int wanted = title < cap ? title : cap;
-    if (wanted > out.content) out.content = wanted;
+    int table = 0;
+    int speeds = 0;
+    if (g_content.live) {
+        out.unitWidth = TextSize(dc, L" " + g_content.unit).cx;
+        out.arrowWidth = TextSize(dc, L"\x2193").cx;
+        for (int i = 0; i < 2; ++i) out.labelWidth = Larger(out.labelWidth, out.arrowWidth + out.arrowGap + TextSize(dc, g_content.label[i]).cx);
+        for (int c = 0; c < 3; ++c) {
+            out.column[c] = TextSize(dc, g_content.head[c]).cx;
+            for (int r = 0; r < 2; ++r) out.column[c] = Larger(out.column[c], TextSize(dc, g_content.cells[r][c]).cx);
+            table += out.gap + out.column[c];
+        }
+        table += out.labelWidth + out.gap;
+        SelectObject(dc, fonts.big);
+        GetTextMetricsW(dc, &text);
+        out.bigLine = text.tmHeight;
+        out.bigAscent = text.tmAscent;
+        int bigArrow = TextSize(dc, L"\x2193").cx;
+        for (int i = 0; i < 2; ++i) {
+            out.speedNumber[i] = TextSize(dc, g_content.speed[i]).cx;
+            out.speedWidth[i] = bigArrow + out.arrowGap + out.speedNumber[i] + out.unitWidth;
+        }
+        speeds = out.speedWidth[0] + 3 * out.gap + out.speedWidth[1];
+    }
     SelectObject(dc, old);
+    int cap = Scale(dc, 320);
+    out.content = Larger(Larger(table, speeds), footer);
+    out.content = Larger(out.content, title < cap ? title : cap);
     int height = out.padY + out.line;
-    if (g_content.rowCount) height += 2 * out.space + 1 + out.line * g_content.rowCount;
-    if (!g_content.footer.empty()) height += 2 * out.space + 1 + out.line;
-    height += out.padY;
+    if (g_content.live) height += out.section + out.bigLine + 2 * out.section + 1 + out.line * 3;
+    if (!g_content.footer.empty()) height += 2 * out.section + 1 + out.line;
+    height += out.padY - out.space;
     out.total.cx = out.content + 2 * out.padX;
     out.total.cy = height;
     return out;
@@ -171,13 +231,18 @@ void Rule(HDC dc, int left, int right, int y, bool dark) {
     DeleteObject(brush);
 }
 
+void Text(HDC dc, const std::wstring& text, int x, int baseline) {
+    ExtTextOutW(dc, x, baseline, 0, nullptr, text.c_str(), (UINT)text.size(), nullptr);
+}
+
 void Paint(HWND hwnd, HDC dc) {
     RECT client;
     GetClientRect(hwnd, &client);
     bool dark = DarkMode();
-    COLORREF back = dark ? RGB(43, 43, 43) : RGB(249, 249, 249);
-    COLORREF text = dark ? RGB(240, 240, 240) : RGB(26, 26, 26);
-    COLORREF dim = dark ? RGB(170, 170, 170) : RGB(96, 96, 96);
+    COLORREF back = dark ? RGB(44, 44, 44) : RGB(249, 249, 249);
+    COLORREF text = dark ? RGB(255, 255, 255) : RGB(26, 26, 26);
+    COLORREF dim = dark ? RGB(190, 190, 190) : RGB(96, 96, 96);
+    COLORREF accent = AccentText(dark);
     HBRUSH brush = CreateSolidBrush(back);
     FillRect(dc, &client, brush);
     DeleteObject(brush);
@@ -186,59 +251,80 @@ void Paint(HWND hwnd, HDC dc) {
         FrameRect(dc, &client, edge);
         DeleteObject(edge);
     }
-    HFONT normal = TipFont(false);
-    HFONT bold = TipFont(true);
-    Metrics metrics = Measure(dc, normal, bold);
+    Fonts fonts;
+    Metrics metrics = Measure(dc, fonts);
     int left = metrics.padX;
     int right = client.right - metrics.padX;
     SetBkMode(dc, TRANSPARENT);
-    HGDIOBJ old = SelectObject(dc, bold);
+    HGDIOBJ old = SelectObject(dc, fonts.bold);
     SetTextColor(dc, text);
     int y = metrics.padY;
     RECT title = {left, y, right, y + metrics.line};
-    DrawTextW(dc, g_content.title.c_str(), (int)g_content.title.size(), &title, DT_SINGLELINE | DT_VCENTER | DT_LEFT | DT_NOPREFIX | DT_END_ELLIPSIS);
+    DrawTextW(dc, g_content.title.c_str(), (int)g_content.title.size(), &title, DT_SINGLELINE | DT_TOP | DT_LEFT | DT_NOPREFIX | DT_END_ELLIPSIS);
     y += metrics.line;
-    SelectObject(dc, normal);
-    if (g_content.rowCount) {
-        y += metrics.space;
-        Rule(dc, left, right, y, dark);
-        y += 1 + metrics.space;
-        int edge[kColumns];
-        edge[kColumns - 1] = right;
-        for (int c = kColumns - 2; c > 0; --c) edge[c] = edge[c + 1] - metrics.column[c + 1] - metrics.gap;
-        for (int r = 0; r < g_content.rowCount; ++r) {
+    UINT align = SetTextAlign(dc, TA_LEFT | TA_BASELINE | TA_NOUPDATECP);
+    if (g_content.live) {
+        y += metrics.section;
+        int baseline = y + metrics.bigAscent;
+        int start[2] = {left, left + SpeedStart(metrics)};
+        for (int i = 0; i < 2; ++i) {
+            int x = start[i];
+            SelectObject(dc, fonts.big);
+            SetTextColor(dc, accent);
+            Text(dc, g_content.arrow[i], x, baseline);
+            x += TextSize(dc, g_content.arrow[i]).cx + metrics.arrowGap;
+            SetTextColor(dc, text);
+            Text(dc, g_content.speed[i], x, baseline);
+            x += metrics.speedNumber[i];
+            SelectObject(dc, fonts.normal);
             SetTextColor(dc, dim);
-            RECT label = {left, y, left + metrics.column[0], y + metrics.line};
-            DrawTextW(dc, g_content.rows[r][0].c_str(), -1, &label, DT_SINGLELINE | DT_VCENTER | DT_LEFT | DT_NOPREFIX);
-            SetTextColor(dc, r == 0 ? dim : text);
-            for (int c = 1; c < kColumns; ++c) {
-                RECT cell = {edge[c] - metrics.column[c], y, edge[c], y + metrics.line};
-                DrawTextW(dc, g_content.rows[r][c].c_str(), -1, &cell, DT_SINGLELINE | DT_VCENTER | DT_RIGHT | DT_NOPREFIX);
-            }
+            Text(dc, L" " + g_content.unit, x, baseline);
+        }
+        y += metrics.bigLine + metrics.section;
+        Rule(dc, left, right, y, dark);
+        y += 1 + metrics.section;
+        SelectObject(dc, fonts.normal);
+        int edge[3];
+        edge[2] = right;
+        for (int c = 1; c >= 0; --c) edge[c] = edge[c + 1] - metrics.column[c + 1] - metrics.gap;
+        SetTextAlign(dc, TA_RIGHT | TA_BASELINE | TA_NOUPDATECP);
+        SetTextColor(dc, dim);
+        for (int c = 0; c < 3; ++c) Text(dc, g_content.head[c], edge[c], y + metrics.smallAscent);
+        y += metrics.line;
+        for (int r = 0; r < 2; ++r) {
+            int baseline = y + metrics.smallAscent;
+            SetTextAlign(dc, TA_LEFT | TA_BASELINE | TA_NOUPDATECP);
+            SetTextColor(dc, accent);
+            Text(dc, g_content.arrow[r], left, baseline);
+            SetTextColor(dc, dim);
+            Text(dc, g_content.label[r], left + metrics.arrowWidth + metrics.arrowGap, baseline);
+            SetTextAlign(dc, TA_RIGHT | TA_BASELINE | TA_NOUPDATECP);
+            SetTextColor(dc, text);
+            for (int c = 0; c < 3; ++c) Text(dc, g_content.cells[r][c], edge[c], baseline);
             y += metrics.line;
         }
     }
+    SetTextAlign(dc, align);
     if (!g_content.footer.empty()) {
-        y += metrics.space;
+        y += metrics.section - metrics.space;
         Rule(dc, left, right, y, dark);
-        y += 1 + metrics.space;
+        y += 1 + metrics.section;
+        SelectObject(dc, fonts.normal);
         RECT footer = {left, y, right, y + metrics.line};
         SetTextColor(dc, dim);
-        DrawTextW(dc, g_content.footer.c_str(), (int)g_content.footer.size(), &footer, DT_SINGLELINE | DT_VCENTER | DT_LEFT | DT_NOPREFIX | DT_END_ELLIPSIS);
+        DrawTextW(dc, g_content.footer.c_str(), (int)g_content.footer.size(), &footer, DT_SINGLELINE | DT_TOP | DT_LEFT | DT_NOPREFIX | DT_END_ELLIPSIS);
     }
     SelectObject(dc, old);
-    DeleteObject(normal);
-    DeleteObject(bold);
 }
 
 void Place(bool anchor) {
     HDC dc = GetDC(g_tip);
-    HFONT normal = TipFont(false);
-    HFONT bold = TipFont(true);
-    Metrics metrics = Measure(dc, normal, bold);
+    Metrics metrics;
+    {
+        Fonts fonts;
+        metrics = Measure(dc, fonts);
+    }
     int margin = Scale(dc, 8);
-    DeleteObject(normal);
-    DeleteObject(bold);
     ReleaseDC(g_tip, dc);
     if (anchor) {
         GetCursorPos(&g_anchor);

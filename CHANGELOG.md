@@ -1,5 +1,16 @@
 # Changelog
 
+## 3.2.0
+
+- The toolbar Tooltip has a new Windows 11 look, with the download and upload speeds shown large at the top
+- The arrows in the toolbar Tooltip use your Windows accent color
+- The toolbar Tooltip now shows MB or GB next to every Month, Today and Session amount
+- The toolbar Tooltip now lists download and upload in the same order as the toolbar
+- The toolbar Tooltip now turns light or dark together with the Windows taskbar
+- Connections now groups its rows under each process, such as chrome.exe (2 connections)
+- Each process in Connections can be collapsed by clicking its heading
+- Fixed the Connections list scrolling away from the row under the mouse on every refresh
+
 ## 3.1.5
 
 - Precision in the General tab is now called Detail

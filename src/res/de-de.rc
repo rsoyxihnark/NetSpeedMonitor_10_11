@@ -344,6 +344,8 @@ BEGIN
     6802, "Lokal"
     6803, "Remote"
     6804, "Status"
+    6805, "%ls (1 Verbindung)"
+    6806, "%ls (%d Verbindungen)"
     13300, "Sprach Informationen"
     13301, "NetSpeedMonitor wird derzeit mehrsprachig entwickelt (Multilingual User Interface, MUI). Sollten Sie an einer Übersetzung von NetSpeedMonitor in eine andere Sprache interessiert sein, würde ich Sie bitte, sich mit mir in Kontakt zu setzen."
     15010, "Datenverkehr Aufzeichnung"

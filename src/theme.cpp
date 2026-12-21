@@ -1144,6 +1144,12 @@ INT_PTR DarkMessage(HWND dialog, UINT message, WPARAM wparam, LPARAM lparam) {
     return 0;
 }
 
+COLORREF AccentText(bool dark) {
+    COLORREF accents[8];
+    if (!ReadAccent(accents)) return dark ? RGB(96, 205, 255) : RGB(0, 95, 184);
+    return dark ? accents[1] : accents[4];
+}
+
 COLORREF LinkColor() {
     const Palette& p = Colors();
     return p.custom ? p.link : GetSysColor(COLOR_HOTLIGHT);

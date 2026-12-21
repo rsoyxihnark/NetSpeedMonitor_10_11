@@ -236,6 +236,7 @@ void FitSheet(HWND sheet, int width, int height);
 void SetButtonIcon(HWND dialog, int id, UINT icon);
 INT_PTR DarkMessage(HWND dialog, UINT message, WPARAM wparam, LPARAM lparam);
 COLORREF LinkColor();
+COLORREF AccentText(bool dark);
 
 extern const wchar_t kWebsiteCom[];
 extern const wchar_t kWebsiteDe[];

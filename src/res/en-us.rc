@@ -344,6 +344,8 @@ BEGIN
     6802, "Local"
     6803, "Remote"
     6804, "State"
+    6805, "%ls (1 connection)"
+    6806, "%ls (%d connections)"
     13300, "Language Information"
     13301, "NetSpeedMonitor is designed as a Multilingual User Interface (MUI). If you are interested in translating NetSpeedMonitor into another language, please contact me."
     15010, "Database Traffic Logging"
