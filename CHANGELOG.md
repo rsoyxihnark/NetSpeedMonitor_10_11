@@ -1,5 +1,12 @@
 # Changelog
 
+## 4.0.0
+
+- NetSpeedMonitor now needs Windows 7 or newer, so Windows XP, Windows Server 2003 and Windows Vista are no longer supported
+- The old Windows XP and Vista files and their translations are removed (7 files deleted, 5 MB freed)
+- The installer is half the size, 1.8 MB instead of 3.6 MB
+- The message The main dll was not found! is now always in English
+
 ## 3.3.0
 
 - The toolbar Tooltip now shows the programs using the network the most right now, with their speed
