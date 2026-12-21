@@ -4,24 +4,19 @@
 #include <cwchar>
 
 const wchar_t kWebsiteCom[] = L"http://www.floriangilles.com/software/netspeedmonitor";
-const wchar_t kWebsiteDe[] = L"http://www.floriangilles.de/software/netspeedmonitor";
 const wchar_t kDocsCom[] = L"http://www.floriangilles.com/software/netspeedmonitor/documentation";
-const wchar_t kDocsDe[] = L"http://www.floriangilles.de/software/netspeedmonitor/documentation";
 const wchar_t kNotesCom[] = L"http://www.floriangilles.com/software/netspeedmonitor/releasenotes";
-const wchar_t kNotesDe[] = L"http://www.floriangilles.de/software/netspeedmonitor/releasenotes";
 
 namespace {
 
 const LANGID kEnglish = MAKELANGID(LANG_ENGLISH, SUBLANG_ENGLISH_US);
 
 HRSRC Find(LPCWSTR type, LPCWSTR name) {
-    HRSRC found = FindResourceExW(g_module, type, name, UiLanguage());
-    if (!found) found = FindResourceExW(g_module, type, name, kEnglish);
-    return found;
+    return FindResourceExW(g_module, type, name, kEnglish);
 }
 
-bool ReadString(UINT id, LANGID lang, std::wstring& out) {
-    HRSRC found = FindResourceExW(g_module, RT_STRING, MAKEINTRESOURCEW(id / 16 + 1), lang);
+bool ReadString(UINT id, std::wstring& out) {
+    HRSRC found = Find(RT_STRING, MAKEINTRESOURCEW(id / 16 + 1));
     if (!found) return false;
     const WORD* data = (const WORD*)LockResource(LoadResource(g_module, found));
     if (!data) return false;
@@ -104,25 +99,15 @@ void SortList(HWND list, ListSort& sort, int clicked) {
     ListView_SortItemsEx(list, CompareItems, (LPARAM)&context);
 }
 
-LANGID UiLanguage() {
-    const std::wstring& code = AppSettings().Text(CoreLanguage);
-    if (code == L"de-de") return MAKELANGID(LANG_GERMAN, SUBLANG_GERMAN);
-    if (code == L"it-it") return MAKELANGID(LANG_ITALIAN, SUBLANG_ITALIAN);
-    if (code == L"ru-ru") return MAKELANGID(LANG_RUSSIAN, SUBLANG_DEFAULT);
-    if (code == L"es-es") return MAKELANGID(LANG_SPANISH, SUBLANG_SPANISH_MODERN);
-    return kEnglish;
-}
-
 std::wstring Str(UINT id) {
     std::wstring out;
-    if (!ReadString(id, UiLanguage(), out)) ReadString(id, kEnglish, out);
+    ReadString(id, out);
     return out;
 }
 
 std::wstring Message(UINT id) {
     UINT parts = 0;
     switch (id) {
-    case 6330: parts = 13300; break;
     case 6501: parts = 15010; break;
     case 6601: parts = 16010; break;
     case 6602: parts = 16020; break;
@@ -201,8 +186,8 @@ void CenterWindow(HWND window) {
     SetWindowPos(window, nullptr, x, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
 }
 
-void OpenUrl(const wchar_t* com, const wchar_t* de) {
-    ShellExecuteW(nullptr, L"open", AppSettings().Text(CoreLanguage) == L"de-de" ? de : com, nullptr, nullptr, SW_SHOWNORMAL);
+void OpenUrl(const wchar_t* url) {
+    ShellExecuteW(nullptr, L"open", url, nullptr, nullptr, SW_SHOWNORMAL);
 }
 
 void PrepareLinks(HWND dialog, const int* ids, int count) {

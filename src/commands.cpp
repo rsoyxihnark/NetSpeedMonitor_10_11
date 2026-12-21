@@ -128,13 +128,13 @@ INT_PTR CALLBACK InfoProc(HWND dialog, UINT message, WPARAM wparam, LPARAM lpara
     case WM_COMMAND:
         switch (LOWORD(wparam)) {
         case 4006:
-            if (HIWORD(wparam) == STN_CLICKED) OpenUrl(kDocsCom, kDocsDe);
+            if (HIWORD(wparam) == STN_CLICKED) OpenUrl(kDocsCom);
             break;
         case 4008:
-            if (HIWORD(wparam) == STN_CLICKED) OpenUrl(kWebsiteCom, kWebsiteDe);
+            if (HIWORD(wparam) == STN_CLICKED) OpenUrl(kWebsiteCom);
             break;
         case 4012:
-            OpenUrl(kNotesCom, kNotesDe);
+            OpenUrl(kNotesCom);
             break;
         case 4013:
         case IDOK:
@@ -180,8 +180,8 @@ void RunCommand(HWND, int command) {
     case CmdResetSession: ResetSession(); break;
     case CmdImport: ShowImport(nullptr); break;
     case CmdExport: ShowExport(nullptr); break;
-    case CmdWebsite: OpenUrl(kWebsiteCom, kWebsiteDe); break;
-    case CmdDocumentation: OpenUrl(kDocsCom, kDocsDe); break;
+    case CmdWebsite: OpenUrl(kWebsiteCom); break;
+    case CmdDocumentation: OpenUrl(kDocsCom); break;
     case CmdClose:
         if (SHMessageBoxCheckW(nullptr, Str(6000).c_str(), L"NetSpeedMonitor", MB_YESNO | MB_ICONQUESTION, IDYES, kCloseCheck) == IDYES) CloseToolbar();
         break;
@@ -197,8 +197,8 @@ void RunDoubleClick(HWND owner) {
     case 5: RunCommand(owner, CmdDataTraffic); break;
     case 6: RunCommand(owner, CmdImport); break;
     case 7: RunCommand(owner, CmdExport); break;
-    case 8: OpenUrl(kWebsiteCom, kWebsiteDe); break;
-    case 9: OpenUrl(kNotesCom, kNotesDe); break;
+    case 8: OpenUrl(kWebsiteCom); break;
+    case 9: OpenUrl(kNotesCom); break;
     case 10: RunCommand(owner, CmdNetworkConnections); break;
     case 11: RunCommand(owner, CmdNetworkExplorer); break;
     case 12: StepInterface(); break;

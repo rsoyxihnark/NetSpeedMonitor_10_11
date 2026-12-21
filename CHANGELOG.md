@@ -1,5 +1,15 @@
 # Changelog
 
+## 3.3.0
+
+- The toolbar Tooltip now shows the programs using the network the most right now, with their speed
+- Connections now shows how fast each process is using the network, such as chrome.exe (2 connections, 1.60 Mbit/s)
+- The installer adds the NetSpeedMonitor service, which measures each program only while the Tooltip or Connections is open
+- NetSpeedMonitor is now English only, the German, Italian, Russian and Spanish translations are removed (4 files deleted, 71 KB freed)
+- The NetSpeedMonitor toolbar file nsm.dll is 59 KB smaller
+- The Language box is gone from the General tab of the Configuration and from Welcome to NetSpeedMonitor
+- Website, Online Documentation and Release Notes now always open the English pages
+
 ## 3.2.0
 
 - The toolbar Tooltip has a new Windows 11 look, with the download and upload speeds shown large at the top

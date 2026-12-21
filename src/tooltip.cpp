@@ -1,6 +1,7 @@
 #include "nsm.h"
 #include <cstdio>
 #include <cmath>
+#include <algorithm>
 
 namespace {
 
@@ -20,6 +21,9 @@ struct Content {
     std::wstring label[2];
     std::wstring head[3];
     std::wstring cells[2][3];
+    std::wstring process[3];
+    std::wstring processRate[3];
+    int processes = 0;
     std::wstring footer;
 };
 
@@ -83,6 +87,32 @@ std::wstring Amount(double bytes, bool giga) {
     return text;
 }
 
+void TopProcesses(Content& content) {
+    std::vector<ProcessUsage> usage;
+    if (!ReadUsage(usage)) return;
+    std::vector<std::pair<double, std::wstring>> totals;
+    for (const ProcessUsage& row : usage) {
+        double rate = row.sent + row.recv;
+        if (rate <= 0) continue;
+        std::wstring name = ProcessName(row.pid);
+        bool merged = false;
+        for (auto& total : totals) {
+            if (lstrcmpiW(total.second.c_str(), name.c_str())) continue;
+            total.first += rate;
+            merged = true;
+            break;
+        }
+        if (!merged) totals.emplace_back(rate, name);
+    }
+    int shown = totals.size() < 3 ? (int)totals.size() : 3;
+    std::partial_sort(totals.begin(), totals.begin() + shown, totals.end(), [](const auto& a, const auto& b) { return a.first > b.first; });
+    for (int i = 0; i < shown; ++i) {
+        content.process[i] = totals[i].second;
+        content.processRate[i] = Rate(totals[i].first) + L" " + content.unit;
+    }
+    content.processes = shown;
+}
+
 std::wstring Label(UINT id) {
     std::wstring text = Str(id);
     while (!text.empty() && (text.back() == L':' || text.back() == L' ')) text.pop_back();
@@ -126,6 +156,7 @@ void Build() {
             content.cells[i][1] = stored ? Amount(today[r] + pending[r], giga) : L"-";
             content.cells[i][2] = Amount(session[r], giga);
         }
+        TopProcesses(content);
         content.footer = logging && !AppDatabase().Ready() ? Str(6206) : Uptime();
     }
     g_content = content;
@@ -157,6 +188,8 @@ struct Metrics {
     int unitWidth;
     int arrowWidth;
     int labelWidth;
+    int processName;
+    int processRate;
     int column[3];
     int content;
     SIZE total;
@@ -200,6 +233,12 @@ Metrics Measure(HDC dc, const Fonts& fonts) {
             table += out.gap + out.column[c];
         }
         table += out.labelWidth + out.gap;
+        for (int i = 0; i < g_content.processes; ++i) {
+            out.processName = Larger(out.processName, TextSize(dc, g_content.process[i]).cx);
+            out.processRate = Larger(out.processRate, TextSize(dc, g_content.processRate[i]).cx);
+        }
+        if (out.processName > Scale(dc, 200)) out.processName = Scale(dc, 200);
+        table = Larger(table, out.processName + 3 * out.gap + out.processRate);
         SelectObject(dc, fonts.big);
         GetTextMetricsW(dc, &text);
         out.bigLine = text.tmHeight;
@@ -217,6 +256,7 @@ Metrics Measure(HDC dc, const Fonts& fonts) {
     out.content = Larger(out.content, title < cap ? title : cap);
     int height = out.padY + out.line;
     if (g_content.live) height += out.section + out.bigLine + 2 * out.section + 1 + out.line * 3;
+    if (g_content.processes) height += out.line * g_content.processes + 2 * out.section - out.space + 1;
     if (!g_content.footer.empty()) height += 2 * out.section + 1 + out.line;
     height += out.padY - out.space;
     out.total.cx = out.content + 2 * out.padX;
@@ -284,6 +324,21 @@ void Paint(HWND hwnd, HDC dc) {
         Rule(dc, left, right, y, dark);
         y += 1 + metrics.section;
         SelectObject(dc, fonts.normal);
+        if (g_content.processes) {
+            SetTextAlign(dc, TA_LEFT | TA_TOP | TA_NOUPDATECP);
+            SetTextColor(dc, text);
+            for (int i = 0; i < g_content.processes; ++i) {
+                RECT name = {left, y, right - metrics.processRate - 3 * metrics.gap, y + metrics.line};
+                DrawTextW(dc, g_content.process[i].c_str(), (int)g_content.process[i].size(), &name, DT_SINGLELINE | DT_TOP | DT_LEFT | DT_NOPREFIX | DT_END_ELLIPSIS);
+                SetTextAlign(dc, TA_RIGHT | TA_BASELINE | TA_NOUPDATECP);
+                Text(dc, g_content.processRate[i], right, y + metrics.smallAscent);
+                SetTextAlign(dc, TA_LEFT | TA_TOP | TA_NOUPDATECP);
+                y += metrics.line;
+            }
+            y += metrics.section - metrics.space;
+            Rule(dc, left, right, y, dark);
+            y += 1 + metrics.section;
+        }
         int edge[3];
         edge[2] = right;
         for (int c = 1; c >= 0; --c) edge[c] = edge[c + 1] - metrics.column[c + 1] - metrics.gap;

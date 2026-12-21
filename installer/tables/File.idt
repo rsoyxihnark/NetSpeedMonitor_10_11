@@ -9,3 +9,4 @@ core_exe_501_x64	Core501	nsmc.exe	@SIZE@	@FILEVERSION@	1033	1536	5
 core_exe_502_x64	Core502	nsmc.exe	@SIZE@	@FILEVERSION@	1033	1536	6
 core_exe_600_x64	Core600	nsmc.exe	@SIZE@	@FILEVERSION@	1033	1536	7
 core_exe_601_x64	Core601	nsmc.exe	@SIZE@	@FILEVERSION@	1033	1536	8
+service_exe_x64	Service	nsmsvc.exe	@SIZE@	@FILEVERSION@	1033	1536	9

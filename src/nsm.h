@@ -11,7 +11,6 @@ void ModuleLock();
 void ModuleUnlock();
 
 enum SettingId {
-    CoreLanguage,
     CoreMonitoring,
     CoreInterface,
     CoreBitrate,
@@ -73,7 +72,6 @@ private:
 
 Settings& AppSettings();
 
-LANGID UiLanguage();
 std::wstring Str(UINT id);
 std::wstring Message(UINT id);
 const DLGTEMPLATE* DialogTemplate(UINT id);
@@ -162,13 +160,6 @@ struct Unit {
 
 extern const Unit kUnits[10];
 
-struct Language {
-    const wchar_t* code;
-    const wchar_t* name;
-};
-
-extern const Language kLanguages[5];
-
 enum Command {
     CmdInfo = 8001,
     CmdMonitoringOn = 8002,
@@ -200,11 +191,19 @@ void ShowImport(HWND owner);
 void ShowExport(HWND owner);
 void ShowWelcome(HWND owner);
 bool ClearDatabase(HWND owner);
+struct ProcessUsage {
+    DWORD pid;
+    double sent;
+    double recv;
+};
+
+bool ReadUsage(std::vector<ProcessUsage>& out);
+std::wstring ProcessName(DWORD pid);
 void ShowTooltip(HWND band, bool show);
 void UpdateTooltip();
 std::wstring FormatBytes(double bytes, int unit);
 std::wstring DatabaseStatus();
-void OpenUrl(const wchar_t* com, const wchar_t* de);
+void OpenUrl(const wchar_t* url);
 void PrepareLinks(HWND dialog, const int* ids, int count);
 INT_PTR LinkMessage(HWND dialog, UINT message, WPARAM wparam, LPARAM lparam);
 COLORREF DefaultTextColor();
@@ -239,8 +238,5 @@ COLORREF LinkColor();
 COLORREF AccentText(bool dark);
 
 extern const wchar_t kWebsiteCom[];
-extern const wchar_t kWebsiteDe[];
 extern const wchar_t kDocsCom[];
-extern const wchar_t kDocsDe[];
 extern const wchar_t kNotesCom[];
-extern const wchar_t kNotesDe[];

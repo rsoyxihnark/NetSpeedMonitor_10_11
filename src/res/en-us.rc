@@ -1,32 +1,30 @@
 #pragma code_page(65001)
 LANGUAGE 0x09, 0x01
 
-124 DIALOGEX 0, 0, 322, 255
+124 DIALOGEX 0, 0, 322, 213
 STYLE 0x80c800c8
 EXSTYLE 0x00040000
 CAPTION "Dialog"
 FONT 9, "Segoe UI", 400, 0, 0x1
 BEGIN
-    CONTROL "Save", 1023, "Button", 0x50010001, 264, 234, 50, 14, 0x0
-    CONTROL "2) Select your Network Interface", 1013, "Button", 0x50000007, 60, 102, 252, 30, 0x0
+    CONTROL "Save", 1023, "Button", 0x50010001, 264, 192, 50, 14, 0x0
+    CONTROL "1) Select your Network Interface", 1013, "Button", 0x50000007, 60, 60, 252, 30, 0x0
     CONTROL "You can change these and other settings if you right click on the NetSpeedMonitor Toolbar.", -1, "Static", 0x50020000, 66, 30, 240, 18, 0x0
     CONTROL "Welcome to NetSpeedMonitor", 1012, "Static", 0x50020000, 66, 12, 240, 8, 0x0
     CONTROL "", 1010, "Static", 0x50000003, 18, 8, 20, 20, 0x0
-    CONTROL "3) Traffic Logging", 1020, "Button", 0x50000007, 60, 144, 252, 78, 0x0
-    CONTROL "Enable Traffic Logging with SQLite Database", 1011, "Button", 0x50010003, 66, 156, 168, 10, 0x0
-    CONTROL "", 1021, "Edit", 0x50810880, 66, 174, 210, 14, 0x0
-    CONTROL "", 1022, "Button", 0x50010040, 282, 174, 21, 14, 0x0
-    CONTROL "", 1014, "ComboBox", 0x50210003, 66, 115, 186, 77, 0x0
-    CONTROL "<", 1015, "Button", 0x50010000, 258, 114, 12, 14, 0x0
-    CONTROL ">", 1016, "Button", 0x50010000, 270, 114, 12, 14, 0x0
-    CONTROL "", 1017, "Button", 0x50010040, 285, 114, 21, 14, 0x0
-    CONTROL "1) Select your Language", 1019, "Button", 0x50000007, 60, 60, 252, 30, 0x0
-    CONTROL "", 1018, "ComboBox", 0x50210003, 66, 72, 126, 30, 0x0
-    CONTROL "Status:", 1024, "Static", 0x50020000, 66, 192, 24, 8, 0x0
-    CONTROL "-", 1025, "Static", 0x50020000, 121, 192, 185, 8, 0x0
-    CONTROL "Filesize:", 1027, "Static", 0x50020000, 66, 204, 30, 8, 0x0
-    CONTROL "-", 1026, "Static", 0x50020000, 121, 204, 185, 8, 0x0
-    CONTROL "Help", 1029, "Static", 0x50020000, 283, 157, 16, 8, 0x0
+    CONTROL "2) Traffic Logging", 1020, "Button", 0x50000007, 60, 102, 252, 78, 0x0
+    CONTROL "Enable Traffic Logging with SQLite Database", 1011, "Button", 0x50010003, 66, 114, 168, 10, 0x0
+    CONTROL "", 1021, "Edit", 0x50810880, 66, 132, 210, 14, 0x0
+    CONTROL "", 1022, "Button", 0x50010040, 282, 132, 21, 14, 0x0
+    CONTROL "", 1014, "ComboBox", 0x50210003, 66, 73, 186, 77, 0x0
+    CONTROL "<", 1015, "Button", 0x50010000, 258, 72, 12, 14, 0x0
+    CONTROL ">", 1016, "Button", 0x50010000, 270, 72, 12, 14, 0x0
+    CONTROL "", 1017, "Button", 0x50010040, 285, 72, 21, 14, 0x0
+    CONTROL "Status:", 1024, "Static", 0x50020000, 66, 150, 24, 8, 0x0
+    CONTROL "-", 1025, "Static", 0x50020000, 121, 150, 185, 8, 0x0
+    CONTROL "Filesize:", 1027, "Static", 0x50020000, 66, 162, 30, 8, 0x0
+    CONTROL "-", 1026, "Static", 0x50020000, 121, 162, 185, 8, 0x0
+    CONTROL "Help", 1029, "Static", 0x50020000, 283, 115, 16, 8, 0x0
 END
 
 2000 DIALOGEX 0, 0, 208, 159
@@ -60,12 +58,9 @@ BEGIN
     CONTROL "Detail:", 4107, "Static", 0x50020000, 12, 55, 22, 8, 0x0
     CONTROL "", 4108, "ComboBox", 0x50210003, 60, 54, 42, 30, 0x0
     CONTROL "Turn Monitoring On", 4109, "Button", 0x50010003, 114, 36, 81, 10, 0x0
-    CONTROL "Application Settings", 4110, "Button", 0x50000007, 6, 78, 198, 48, 0x0
-    CONTROL "Language:", 4111, "Static", 0x50020000, 12, 91, 38, 8, 0x0
-    CONTROL "", 4112, "ComboBox", 0x50210003, 60, 90, 114, 30, 0x0
-    CONTROL "", 4113, "Button", 0x50010040, 177, 89, 21, 14, 0x0
-    CONTROL "Double Click:", 4114, "Static", 0x50020000, 12, 109, 46, 8, 0x0
-    CONTROL "", 4115, "ComboBox", 0x50210003, 60, 108, 138, 30, 0x0
+    CONTROL "Application Settings", 4110, "Button", 0x50000007, 6, 78, 198, 30, 0x0
+    CONTROL "Double Click:", 4114, "Static", 0x50020000, 12, 91, 46, 8, 0x0
+    CONTROL "", 4115, "ComboBox", 0x50210003, 60, 90, 138, 30, 0x0
 END
 
 2002 DIALOGEX 0, 0, 210, 154
@@ -346,8 +341,8 @@ BEGIN
     6804, "State"
     6805, "%ls (1 connection)"
     6806, "%ls (%d connections)"
-    13300, "Language Information"
-    13301, "NetSpeedMonitor is designed as a Multilingual User Interface (MUI). If you are interested in translating NetSpeedMonitor into another language, please contact me."
+    6807, "%ls (1 connection, %ls)"
+    6808, "%ls (%d connections, %ls)"
     15010, "Database Traffic Logging"
     15011, "If Database Traffic Logging is enabled, NetSpeedMonitor will monitor the amount of data transferred by the selected network interface and save it in a database."
     15012, "See online documentation for further information."

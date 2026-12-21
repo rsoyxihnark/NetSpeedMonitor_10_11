@@ -24,3 +24,7 @@ RegisterProduct		6100
 FindRelatedProducts		99
 RemoveExistingProducts		1401
 ScheduleReboot	VersionNT < 600	6601
+StopServices		1900
+DeleteServices		2000
+InstallServices		5800
+StartServices		5900

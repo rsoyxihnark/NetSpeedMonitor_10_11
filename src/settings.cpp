@@ -18,7 +18,6 @@ struct Spec {
 };
 
 const Spec kSpecs[SettingCount] = {
-    {L"core.language", true, 0, 0, 0, false},
     {L"core.monitoring", false, 1, 0, 1, true},
     {L"core.interface", true, 0, 0, 0, false},
     {L"core.bitrate", false, 4, 0, 9, true},
@@ -70,16 +69,6 @@ const char kHeader[] =
     "\t# DO NOT MODIFY THIS FILE OR ANY PART OF IT.\n"
     "\t# MODIFICATION CAN RESULT IN FAILURE OR LOSS OF DATA.\n"
     "-->\n";
-
-std::wstring DefaultLanguage() {
-    switch (PRIMARYLANGID(GetUserDefaultUILanguage())) {
-    case LANG_GERMAN: return L"de-de";
-    case LANG_ITALIAN: return L"it-it";
-    case LANG_RUSSIAN: return L"ru-ru";
-    case LANG_SPANISH: return L"es-es";
-    default: return L"en-us";
-    }
-}
 
 std::wstring Widen(const std::string& text) {
     int size = MultiByteToWideChar(CP_UTF8, 0, text.data(), (int)text.size(), nullptr, 0);
@@ -192,10 +181,7 @@ void Settings::Defaults(bool all) {
         values[id] = kSpecs[id].value;
         texts[id].clear();
     }
-    if (all) {
-        texts[CoreLanguage] = DefaultLanguage();
-        values[VersionTimestamp] = (int)time(nullptr);
-    }
+    if (all) values[VersionTimestamp] = (int)time(nullptr);
     wchar_t database[MAX_PATH];
     lstrcpynW(database, Folder().c_str(), MAX_PATH);
     PathAppendW(database, L"data.db");

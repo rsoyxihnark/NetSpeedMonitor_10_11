@@ -21,6 +21,7 @@ PATCHES = ROOT / "installer" / "patches.json"
 DIST = ROOT / "dist"
 SRC = ROOT / "src"
 CORE = "Core601"
+SERVICE = "Service"
 MINGW = "x86_64-w64-mingw32-"
 SQLITE_URL = "https://www.sqlite.org/2026/sqlite-amalgamation-3540100.zip"
 SQLITE_SHA3 = "92281c86e2957f9b9305890f9ac04204caa7b677cc868dc326d942689df28e30"
@@ -510,15 +511,32 @@ def fetch_sqlite(work):
                 (work / name.rsplit("/", 1)[-1]).write_bytes(bundle.read(name))
 
 
-def compile_core(version, out):
+def write_version(work, version):
     numbers = file_version(version)
+    (work / "version.h").write_text(
+        f"#define NSM_FILEVERSION {','.join(map(str, numbers))}\n"
+        f"#define NSM_FILEVERSION_TEXT \"{', '.join(map(str, numbers))}\"\n"
+        f"#define NSM_VERSION_TEXT L\"{version}\"\n", encoding="ascii")
+
+
+def compile_service(version, out):
+    work = Path(tempfile.mkdtemp(prefix="nsm-service-"))
+    try:
+        write_version(work, version)
+        flags = ["-std=c++17", "-O2", "-Wall", "-Wextra", "-Werror", "-DUNICODE", "-D_UNICODE", "-DWINVER=0x0A00", "-D_WIN32_WINNT=0x0A00", "-fno-exceptions", "-fno-rtti"]
+        objects = [str(work / "nsmsvc.o"), str(work / "resources.o")]
+        run(MINGW + "g++", "-c", *flags, "-o", objects[0], str(SRC / "service" / "nsmsvc.cpp"))
+        run(MINGW + "windres", "-c", "65001", "-I", str(work), "-O", "coff", "-o", objects[1], str(SRC / "service" / "nsmsvc.rc"))
+        run(MINGW + "g++", "-s", "-static", "-static-libgcc", "-static-libstdc++", "-o", str(out), *objects, "-ladvapi32")
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+
+def compile_core(version, out):
     work = Path(tempfile.mkdtemp(prefix="nsm-core-"))
     try:
         fetch_sqlite(work)
-        (work / "version.h").write_text(
-            f"#define NSM_FILEVERSION {','.join(map(str, numbers))}\n"
-            f"#define NSM_FILEVERSION_TEXT \"{', '.join(map(str, numbers))}\"\n"
-            f"#define NSM_VERSION_TEXT L\"{version}\"\n", encoding="ascii")
+        write_version(work, version)
         flags = ["-std=c++17", "-O2", "-Wall", "-Wextra", "-Werror", "-DUNICODE", "-D_UNICODE", "-DWINVER=0x0601", "-D_WIN32_WINNT=0x0601", "-fno-exceptions", "-fno-rtti", "-I", str(work)]
         objects = [str(work / "sqlite3.o")]
         run(MINGW + "gcc", "-c", "-O2", "-DSQLITE_OMIT_LOAD_EXTENSION", "-DSQLITE_DEFAULT_MEMSTATUS=0", "-DSQLITE_DQS=0", "-DSQLITE_OMIT_DEPRECATED", "-o", objects[-1], str(work / "sqlite3.c"))
@@ -532,7 +550,7 @@ def compile_core(version, out):
         shutil.rmtree(work, ignore_errors=True)
 
 
-def build(version, core=None):
+def build(version, core=None, service=None):
     tables = {path.stem: Table.load(path) for path in sorted(TABLES.glob("*.idt"))}
     properties = {row[0]: row[1] for row in tables["Property"].rows}
     numbers = file_version(version)
@@ -560,6 +578,10 @@ def build(version, core=None):
             if core and row[1] == CORE and name == "nsm.dll":
                 unused.discard(f"{row[1]}/{name}")
                 source, spec = core, None
+            if row[1] == SERVICE:
+                if not service:
+                    sys.exit("the installer ships the service but no service was compiled")
+                source, spec = service, None
             if spec:
                 unused.discard(f"{row[1]}/{name}")
                 (patched / row[0]).write_bytes(patch(source, spec, patches["resources"], version))
@@ -675,7 +697,9 @@ def main():
     DIST.mkdir(exist_ok=True)
     core = DIST / "nsm.dll"
     compile_core(version, core)
-    msi = build(version, core)
+    service = DIST / "nsmsvc.exe"
+    compile_service(version, service)
+    msi = build(version, core, service)
     verify(msi, version, compiled=True)
     print(msi.relative_to(ROOT).as_posix())
 

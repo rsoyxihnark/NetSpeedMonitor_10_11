@@ -353,7 +353,7 @@ INT_PTR CALLBACK WizardProc(HWND dialog, UINT message, WPARAM wparam, LPARAM lpa
             break;
         case 4814:
         case 4713:
-            if (HIWORD(wparam) == STN_CLICKED) OpenUrl(kDocsCom, kDocsDe);
+            if (HIWORD(wparam) == STN_CLICKED) OpenUrl(kDocsCom);
             break;
         case 4815:
         case 4714:

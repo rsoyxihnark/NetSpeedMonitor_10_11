@@ -216,11 +216,20 @@ std::wstring GroupName(const Entry& entry) {
     return entry.process.empty() ? Str(6801) + L" " + std::to_wstring(entry.pid) : entry.process;
 }
 
-std::wstring GroupTitle(const std::wstring& name, int count) {
-    wchar_t text[128];
-    std::wstring format = Str(count == 1 ? 6805 : 6806);
-    if (count == 1) swprintf(text, 128, format.c_str(), name.c_str());
-    else swprintf(text, 128, format.c_str(), name.c_str(), count);
+struct Group {
+    int count = 0;
+    double rate = 0;
+};
+
+std::wstring GroupTitle(const std::wstring& name, const Group& group) {
+    const Unit& unit = kUnits[AppSettings().Int(CoreBitrate)];
+    wchar_t rate[64];
+    swprintf(rate, 64, L"%.2f %ls", group.rate * unit.factor, unit.name);
+    bool shown = group.rate * unit.factor >= 0.005;
+    std::wstring format = Str((group.count == 1 ? 6805 : 6806) + (shown ? 2 : 0));
+    wchar_t text[512];
+    if (group.count == 1) swprintf(text, 512, format.c_str(), name.c_str(), rate);
+    else swprintf(text, 512, format.c_str(), name.c_str(), group.count, rate);
     return text;
 }
 
@@ -233,8 +242,20 @@ void SetGroupTitle(HWND list, int id, const std::wstring& title) {
 }
 
 void UpdateGroups(HWND list) {
-    std::map<std::wstring, int, NoCase> counts;
-    for (const Entry& entry : g_entries) ++counts[GroupName(entry)];
+    std::vector<ProcessUsage> usage;
+    std::map<DWORD, double> rates;
+    if (ReadUsage(usage)) {
+        for (const ProcessUsage& row : usage) rates[row.pid] = row.sent + row.recv;
+    }
+    std::map<std::wstring, Group, NoCase> counts;
+    for (const Entry& entry : g_entries) {
+        Group& group = counts[GroupName(entry)];
+        ++group.count;
+        auto rate = rates.find(entry.pid);
+        if (rate == rates.end()) continue;
+        group.rate += rate->second;
+        rates.erase(rate);
+    }
     for (auto group = g_groups.begin(); group != g_groups.end();) {
         if (counts.count(group->first)) {
             ++group;

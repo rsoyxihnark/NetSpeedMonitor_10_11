@@ -44,7 +44,3 @@ BEGIN
 END
 
 #include "en-us.rc"
-#include "de-de.rc"
-#include "it-it.rc"
-#include "ru-ru.rc"
-#include "es-es.rc"

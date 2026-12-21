@@ -1,0 +1,4 @@
+ServiceInstall	Name	DisplayName	ServiceType	StartType	ErrorControl	LoadOrderGroup	Dependencies	StartName	Password	Arguments	Component_	Description
+s72	s255	L255	i4	i4	i4	S255	S255	S255	S255	S255	s72	L255
+ServiceInstall	ServiceInstall
+NetSpeedMonitorService	NetSpeedMonitor	NetSpeedMonitor	16	2	1						Service	Measures how much each program uses the network while NetSpeedMonitor shows it.

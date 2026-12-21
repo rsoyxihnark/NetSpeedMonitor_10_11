@@ -7,14 +7,6 @@
 
 INT_PTR ShowPropertySheet(PROPSHEETHEADERW* header);
 
-const Language kLanguages[5] = {
-    {L"en-us", L"English"},
-    {L"de-de", L"Deutsch"},
-    {L"it-it", L"Italiano"},
-    {L"ru-ru", L"\x0420\x0443\x0441\x0441\x043a\x0438\x0439"},
-    {L"es-es", L"Espa\x00f1ol"},
-};
-
 namespace {
 
 const int kDelays[] = {0, 100, 250, 500, 750, 1000, 1500, 2000, 3000, 5000};
@@ -109,7 +101,6 @@ INT_PTR CALLBACK GeneralProc(HWND dialog, UINT message, WPARAM wparam, LPARAM lp
     switch (message) {
     case WM_INITDIALOG:
         SetIconButton(dialog, 4104, 106);
-        SetIconButton(dialog, 4113, 101);
         [[fallthrough]];
     case kReload:
         FillAdapters(dialog, settings.Text(CoreInterface));
@@ -120,11 +111,6 @@ INT_PTR CALLBACK GeneralProc(HWND dialog, UINT message, WPARAM wparam, LPARAM lp
         for (int i = 0; i < 4; ++i) AddItem(dialog, 4108, kPrecisionSamples[i], i);
         SelectData(dialog, 4108, settings.Int(CorePrecision));
         Check(dialog, 4109, settings.Int(CoreMonitoring) == 1);
-        Clear(dialog, 4112);
-        for (int i = 0; i < 5; ++i) AddItem(dialog, 4112, kLanguages[i].name, i);
-        for (int i = 0; i < 5; ++i) {
-            if (settings.Text(CoreLanguage) == kLanguages[i].code) SelectData(dialog, 4112, i);
-        }
         Clear(dialog, 4115);
         for (int i = 0; i < 17; ++i) {
             if (i != 1) AddItem(dialog, 4115, Str(6301 + i), i);
@@ -136,7 +122,6 @@ INT_PTR CALLBACK GeneralProc(HWND dialog, UINT message, WPARAM wparam, LPARAM lp
         case 4102: StepAdapter(dialog, -1); Changed(dialog); break;
         case 4103: StepAdapter(dialog, 1); Changed(dialog); break;
         case 4104: FillAdapters(dialog, SelectedText(dialog, 4101)); break;
-        case 4113: ShowMessage(dialog, 6330, MB_OK | MB_ICONINFORMATION); break;
         case 4109: Changed(dialog); break;
         default:
             if (HIWORD(wparam) == CBN_SELCHANGE) Changed(dialog);
@@ -149,8 +134,6 @@ INT_PTR CALLBACK GeneralProc(HWND dialog, UINT message, WPARAM wparam, LPARAM lp
             settings.SetInt(CoreBitrate, (int)SelectedData(dialog, 4106, settings.Int(CoreBitrate)));
             settings.SetInt(CorePrecision, (int)SelectedData(dialog, 4108, settings.Int(CorePrecision)));
             settings.SetInt(CoreMonitoring, Checked(dialog, 4109) ? 1 : 0);
-            LPARAM language = SelectedData(dialog, 4112, -1);
-            if (language >= 0) settings.SetText(CoreLanguage, kLanguages[language].code);
             settings.SetInt(CoreDoubleClick, (int)SelectedData(dialog, 4115, settings.Int(CoreDoubleClick)));
             return Commit();
         }

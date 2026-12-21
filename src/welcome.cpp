@@ -55,10 +55,6 @@ INT_PTR CALLBACK WelcomeProc(HWND dialog, UINT message, WPARAM wparam, LPARAM lp
         GetObjectW(font, sizeof(bold), &bold);
         bold.lfWeight = FW_SEMIBOLD;
         SendDlgItemMessageW(dialog, 1012, WM_SETFONT, (WPARAM)CreateFontIndirectW(&bold), FALSE);
-        for (int i = 0; i < 5; ++i) {
-            SendDlgItemMessageW(dialog, 1018, CB_ADDSTRING, 0, (LPARAM)kLanguages[i].name);
-            if (settings.Text(CoreLanguage) == kLanguages[i].code) SendDlgItemMessageW(dialog, 1018, CB_SETCURSEL, i, 0);
-        }
         FillAdapters(dialog, settings.Text(CoreInterface));
         SetButtonIcon(dialog, 1017, 106);
         SetButtonIcon(dialog, 1022, 103);
@@ -101,8 +97,6 @@ INT_PTR CALLBACK WelcomeProc(HWND dialog, UINT message, WPARAM wparam, LPARAM lp
             if (HIWORD(wparam) == STN_CLICKED) ShowMessage(dialog, 6501, MB_OK | MB_ICONINFORMATION);
             break;
         case 1023: {
-            LRESULT language = SendDlgItemMessageW(dialog, 1018, CB_GETCURSEL, 0, 0);
-            if (language >= 0 && language < 5) settings.SetText(CoreLanguage, kLanguages[language].code);
             std::wstring adapter = Selected(dialog, 1014);
             if (!adapter.empty()) settings.SetText(CoreInterface, adapter);
             settings.SetInt(TrafficEnable, IsDlgButtonChecked(dialog, 1011) == BST_CHECKED ? 1 : 0);
