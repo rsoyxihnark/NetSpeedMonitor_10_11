@@ -87,9 +87,14 @@ STDAPI DllSetToolbarStatus(int status) {
     ITrayDeskBand* tray = nullptr;
     HRESULT result = CoCreateInstance(CLSID_TrayDeskBand, nullptr, CLSCTX_ALL, IID_ITrayDeskBand, (void**)&tray);
     if (SUCCEEDED(result)) {
-        if (status == 0) result = tray->ShowDeskBand(CLSID_NetSpeedMonitor);
-        else if (status == 1) result = tray->HideDeskBand(CLSID_NetSpeedMonitor);
-        else result = tray->DeskBandRegistrationChanged();
+        if (status == 0) {
+            AllowSetForegroundWindow(ASFW_ANY);
+            result = tray->ShowDeskBand(CLSID_NetSpeedMonitor);
+        } else if (status == 1) {
+            result = tray->HideDeskBand(CLSID_NetSpeedMonitor);
+        } else {
+            result = tray->DeskBandRegistrationChanged();
+        }
         tray->Release();
     }
     CoUninitialize();

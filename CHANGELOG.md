@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.1.2
+
+- Fixed the question about showing NetSpeedMonitor on the taskbar opening behind other windows after setup
+
 ## 4.1.1
 
 - Fixed the list of programs in the toolbar Tooltip staying empty
