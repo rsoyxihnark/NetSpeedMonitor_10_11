@@ -10,10 +10,15 @@ namespace {
 
 const wchar_t kService[] = L"NetSpeedMonitor";
 const wchar_t kSession[] = L"NetSpeedMonitorUsage";
-const GUID kNetwork = {0x7dd42a49, 0x5329, 0x4832, {0x8d, 0xfd, 0x43, 0xd9, 0x79, 0x15, 0x3a, 0x88}};
-const DWORD kSlots = 1024;
-const DWORD kIdleSeconds = 5;
+const GUID kTcpip = {0x2f07e2ee, 0x15db, 0x40f1, {0x90, 0xef, 0x9d, 0x7b, 0xa2, 0x82, 0x18, 0x8a}};
+const ULONGLONG kKeywords = 0x700000000ULL;
 const ULONG kFilterEventId = 0x80000200;
+const DWORD kSlots = 1024;
+const DWORD kLinks = 16384;
+const DWORD kLocal = 0xffffffff;
+const DWORD kIdleSeconds = 5;
+const USHORT kInet = 2;
+const USHORT kInet6 = 23;
 
 struct Slot {
     DWORD key;
@@ -21,16 +26,43 @@ struct Slot {
     DWORD recv;
 };
 
-struct Properties {
-    EVENT_TRACE_PROPERTIES base;
-    wchar_t name[64];
+struct Link {
+    ULONGLONG tcb;
+    DWORD pid;
 };
 
 struct IdFilter {
     BOOLEAN filterIn;
     UCHAR reserved;
     USHORT count;
-    USHORT events[8];
+    USHORT events[7];
+};
+
+struct Reader {
+    const BYTE* at;
+    const BYTE* end;
+
+    bool Take(void* out, size_t size) {
+        if ((size_t)(end - at) < size) return false;
+        if (out) memcpy(out, at, size);
+        at += size;
+        return true;
+    }
+
+    bool Address(bool& loopback) {
+        DWORD length = 0;
+        if (!Take(&length, 4) || (size_t)(end - at) < length) return false;
+        static const BYTE kLoopback[16] = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1};
+        USHORT family = length >= 2 ? *(const USHORT*)at : 0;
+        loopback = (family == kInet && length >= 8 && at[4] == 127) || (family == kInet6 && length >= 24 && !memcmp(at + 8, kLoopback, 16));
+        at += length;
+        return true;
+    }
+};
+
+struct Properties {
+    EVENT_TRACE_PROPERTIES base;
+    wchar_t name[64];
 };
 
 SERVICE_STATUS_HANDLE g_handle = nullptr;
@@ -41,6 +73,8 @@ UsageMap* g_map = nullptr;
 SRWLOCK g_lock = SRWLOCK_INIT;
 Slot g_tables[2][kSlots];
 Slot* g_live = g_tables[0];
+Link g_links[kLinks];
+DWORD g_linkCount = 0;
 
 void Report(DWORD state) {
     g_status.dwCurrentState = state;
@@ -63,31 +97,57 @@ void Count(DWORD pid, DWORD size, bool sent) {
     ReleaseSRWLockExclusive(&g_lock);
 }
 
-bool Loopback(const BYTE* address, bool v6) {
-    if (!v6) return address[0] == 127;
-    static const BYTE kLoopback[16] = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1};
-    return memcmp(address, kLoopback, 16) == 0;
+void Remember(ULONGLONG tcb, DWORD pid) {
+    if (g_linkCount >= kLinks * 3 / 4) {
+        ZeroMemory(g_links, sizeof(g_links));
+        g_linkCount = 0;
+    }
+    for (DWORD probe = 0, at = (DWORD)(tcb >> 4) & (kLinks - 1); probe < kLinks; ++probe, at = (at + 1) & (kLinks - 1)) {
+        Link& link = g_links[at];
+        if (link.tcb && link.tcb != tcb) continue;
+        if (!link.tcb) ++g_linkCount;
+        link = {tcb, pid};
+        return;
+    }
+}
+
+bool Owner(ULONGLONG tcb, DWORD& pid) {
+    for (DWORD probe = 0, at = (DWORD)(tcb >> 4) & (kLinks - 1); probe < kLinks && g_links[at].tcb; ++probe, at = (at + 1) & (kLinks - 1)) {
+        if (g_links[at].tcb != tcb) continue;
+        pid = g_links[at].pid;
+        return pid != kLocal;
+    }
+    return false;
 }
 
 void WINAPI OnEvent(PEVENT_RECORD record) {
-    bool sent;
-    bool v6;
-    switch (record->EventHeader.EventDescriptor.Id) {
-    case 10: case 42: sent = true; v6 = false; break;
-    case 11: case 43: sent = false; v6 = false; break;
-    case 26: case 58: sent = true; v6 = true; break;
-    case 27: case 59: sent = false; v6 = true; break;
-    default: return;
+    if (!IsEqualGUID(record->EventHeader.ProviderId, kTcpip)) return;
+    Reader data = {(const BYTE*)record->UserData, (const BYTE*)record->UserData + record->UserDataLength};
+    USHORT id = record->EventHeader.EventDescriptor.Id;
+    ULONGLONG tcb = 0;
+    DWORD pid = 0;
+    DWORD bytes = 0;
+    bool local = false;
+    bool remote = false;
+    switch (id) {
+    case 1074:
+        if (data.Take(&tcb, 8) && data.Take(&bytes, 4) && Owner(tcb, pid)) Count(pid, bytes, false);
+        break;
+    case 1332:
+        if (data.Take(&tcb, 8) && data.Take(nullptr, 8) && data.Take(&bytes, 4) && Owner(tcb, pid)) Count(pid, bytes, true);
+        break;
+    case 1169:
+    case 1170:
+        if (data.Take(nullptr, 12) && data.Take(&bytes, 4) && data.Address(local) && data.Address(remote) && data.Take(&pid, 4) && !remote) Count(pid, bytes, id == 1169);
+        break;
+    case 1017:
+    case 1033:
+        if (data.Address(local) && data.Address(remote) && data.Take(nullptr, 4) && data.Take(&pid, 4) && data.Take(nullptr, 4) && data.Take(&tcb, 8)) Remember(tcb, remote ? kLocal : pid);
+        break;
+    case 1300:
+        if (data.Take(&tcb, 8) && data.Address(local) && data.Address(remote) && data.Take(nullptr, 4) && data.Take(&pid, 4)) Remember(tcb, remote ? kLocal : pid);
+        break;
     }
-    DWORD length = v6 ? 40 : 16;
-    if (record->UserDataLength < length) return;
-    const BYTE* data = (const BYTE*)record->UserData;
-    if (Loopback(data + 8, v6) || Loopback(data + 8 + (length - 8) / 2, v6)) return;
-    DWORD pid;
-    DWORD size;
-    memcpy(&pid, data, 4);
-    memcpy(&size, data + 4, 4);
-    Count(pid, size, sent);
 }
 
 DWORD WINAPI Consume(LPVOID handle) {
@@ -125,14 +185,14 @@ bool Start(TRACEHANDLE& consumer, HANDLE& thread) {
         result = StartTraceW(&session, kSession, &props.base);
     }
     if (result != ERROR_SUCCESS) return false;
-    IdFilter ids = {TRUE, 0, 8, {10, 11, 26, 27, 42, 43, 58, 59}};
+    IdFilter ids = {TRUE, 0, 7, {1017, 1033, 1074, 1169, 1170, 1300, 1332}};
     EVENT_FILTER_DESCRIPTOR filter = {(ULONGLONG)(ULONG_PTR)&ids, sizeof(ids), kFilterEventId};
     ENABLE_TRACE_PARAMETERS params = {};
     params.Version = ENABLE_TRACE_PARAMETERS_VERSION_2;
     params.EnableFilterDesc = &filter;
     params.FilterDescCount = 1;
-    result = EnableTraceEx2(session, &kNetwork, EVENT_CONTROL_CODE_ENABLE_PROVIDER, TRACE_LEVEL_INFORMATION, 0x30, 0, 0, &params);
-    if (result != ERROR_SUCCESS) result = EnableTraceEx2(session, &kNetwork, EVENT_CONTROL_CODE_ENABLE_PROVIDER, TRACE_LEVEL_INFORMATION, 0x30, 0, 0, nullptr);
+    result = EnableTraceEx2(session, &kTcpip, EVENT_CONTROL_CODE_ENABLE_PROVIDER, TRACE_LEVEL_INFORMATION, kKeywords, 0, 0, &params);
+    if (result != ERROR_SUCCESS) result = EnableTraceEx2(session, &kTcpip, EVENT_CONTROL_CODE_ENABLE_PROVIDER, TRACE_LEVEL_INFORMATION, kKeywords, 0, 0, nullptr);
     EVENT_TRACE_LOGFILEW log = {};
     log.LoggerName = (LPWSTR)kSession;
     log.ProcessTraceMode = PROCESS_TRACE_MODE_REAL_TIME | PROCESS_TRACE_MODE_EVENT_RECORD;
@@ -191,6 +251,8 @@ void Run() {
         AcquireSRWLockExclusive(&g_lock);
         ZeroMemory(g_tables, sizeof(g_tables));
         ReleaseSRWLockExclusive(&g_lock);
+        ZeroMemory(g_links, sizeof(g_links));
+        g_linkCount = 0;
     }
 }
 

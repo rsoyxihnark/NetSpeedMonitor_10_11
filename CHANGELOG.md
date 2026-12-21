@@ -1,5 +1,10 @@
 # Changelog
 
+## 4.1.1
+
+- Fixed the list of programs in the toolbar Tooltip staying empty
+- Fixed Connections not showing how fast each process is using the network
+
 ## 4.1.0
 
 - The toolbar Tooltip now lists every program using the network right now, with its icon and speed, like Task Manager
