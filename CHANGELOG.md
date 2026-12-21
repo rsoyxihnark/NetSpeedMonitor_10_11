@@ -1,5 +1,13 @@
 # Changelog
 
+## 4.1.3
+
+- Fixed the list of programs in the toolbar Tooltip showing up seconds late, or not at all for a short download
+- The list of programs in the toolbar Tooltip now updates four times a second
+- A program that just stopped using the network stays in the toolbar Tooltip for five seconds and shows 0 Kbps
+- The NetSpeedMonitor service now measures the whole time the toolbar is on the taskbar, so the list of programs is ready at once
+- The list of programs in the toolbar Tooltip stays empty if a tweak has turned off the Windows driver tdx
+
 ## 4.1.2
 
 - Fixed the question about showing NetSpeedMonitor on the taskbar opening behind other windows after setup

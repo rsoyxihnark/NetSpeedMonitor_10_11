@@ -15,6 +15,7 @@ POINT g_anchor = {0, 0};
 SIZE g_shown = {0, 0};
 std::map<std::wstring, HICON> g_icons;
 const size_t kMaxProcesses = 15;
+const UINT kRefresh = 1;
 
 struct ProcessRow {
     std::wstring name;
@@ -91,6 +92,7 @@ std::wstring Amount(double bytes, bool giga) {
 std::wstring Bits(double bytes) {
     double bits = bytes * 8;
     wchar_t text[32];
+    if (bits <= 0) return L"0 Kbps";
     if (bits >= 1e9) swprintf(text, 32, L"%.1f Gbps", bits / 1e9);
     else if (bits >= 1e6) swprintf(text, 32, L"%.1f Mbps", bits / 1e6);
     else if (bits >= 1e4) swprintf(text, 32, L"%.0f Kbps", bits / 1e3);
@@ -99,22 +101,21 @@ std::wstring Bits(double bytes) {
 }
 
 void Processes(Content& content) {
+    content.processes.clear();
     std::vector<ProcessUsage> usage;
     if (!ReadUsage(usage)) return;
     for (const ProcessUsage& row : usage) {
-        double bytes = row.sent + row.recv;
-        if (bytes <= 0) continue;
         ProcessRow process = {};
         DescribeProcess(row.pid, process.name, process.path);
         auto same = std::find_if(content.processes.begin(), content.processes.end(), [&](const ProcessRow& other) { return !lstrcmpiW(other.name.c_str(), process.name.c_str()); });
         if (same != content.processes.end()) {
-            same->bytes += bytes;
+            same->bytes += row.rate;
             continue;
         }
-        process.bytes = bytes;
+        process.bytes = row.rate;
         content.processes.push_back(process);
     }
-    std::sort(content.processes.begin(), content.processes.end(), [](const ProcessRow& a, const ProcessRow& b) { return a.bytes > b.bytes; });
+    std::sort(content.processes.begin(), content.processes.end(), [](const ProcessRow& a, const ProcessRow& b) { return a.bytes != b.bytes ? a.bytes > b.bytes : lstrcmpiW(a.name.c_str(), b.name.c_str()) < 0; });
     if (content.processes.size() > kMaxProcesses) content.processes.resize(kMaxProcesses);
     for (ProcessRow& process : content.processes) process.rate = Bits(process.bytes);
 }
@@ -379,8 +380,8 @@ void Paint(HWND hwnd, HDC dc) {
         Rule(dc, left, right, y, dark);
         y += 1 + metrics.section;
         SelectObject(dc, fonts.normal);
-        SetTextColor(dc, text);
         for (const ProcessRow& process : g_content.processes) {
+            SetTextColor(dc, process.bytes > 0 ? text : dim);
             DrawIconEx(dc, left, y + (metrics.row - metrics.icon) / 2, ProcessIcon(process.path), metrics.icon, metrics.icon, 0, nullptr, DI_NORMAL);
             RECT name = {left + metrics.icon + metrics.iconGap, y, right - metrics.processRate - 3 * metrics.gap, y + metrics.row};
             DrawTextW(dc, process.name.c_str(), (int)process.name.size(), &name, DT_SINGLELINE | DT_VCENTER | DT_LEFT | DT_NOPREFIX | DT_END_ELLIPSIS);
@@ -438,10 +439,26 @@ LRESULT CALLBACK TipProc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam) 
     case WM_PAINT: {
         PAINTSTRUCT paint;
         HDC dc = BeginPaint(hwnd, &paint);
-        Paint(hwnd, dc);
+        RECT client;
+        GetClientRect(hwnd, &client);
+        HDC memory = CreateCompatibleDC(dc);
+        HBITMAP bitmap = CreateCompatibleBitmap(dc, client.right, client.bottom);
+        HGDIOBJ old = SelectObject(memory, bitmap);
+        Paint(hwnd, memory);
+        BitBlt(dc, 0, 0, client.right, client.bottom, memory, 0, 0, SRCCOPY);
+        SelectObject(memory, old);
+        DeleteObject(bitmap);
+        DeleteDC(memory);
         EndPaint(hwnd, &paint);
         return 0;
     }
+    case WM_TIMER:
+        if (g_content.live) {
+            Processes(g_content);
+            Place(false);
+            InvalidateRect(hwnd, nullptr, FALSE);
+        }
+        return 0;
     case WM_ERASEBKGND:
         return 1;
     case WM_NCHITTEST:
@@ -500,6 +517,7 @@ void ShowTooltip(HWND band, bool show) {
         g_tip = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_NOACTIVATE, kClass, L"", WS_POPUP, 0, 0, 1, 1, nullptr, nullptr, g_module, nullptr);
         if (!g_tip) return;
         RoundCorners(g_tip);
+        SetTimer(g_tip, kRefresh, 250, nullptr);
     }
     Build();
     Place(true);

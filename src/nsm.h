@@ -193,12 +193,12 @@ void ShowWelcome(HWND owner);
 bool ClearDatabase(HWND owner);
 struct ProcessUsage {
     DWORD pid;
-    double sent;
-    double recv;
+    double rate;
 };
 
 bool ReadUsage(std::vector<ProcessUsage>& out);
 void DescribeProcess(DWORD pid, std::wstring& name, std::wstring& path);
+void WatchUsage();
 void ShowTooltip(HWND band, bool show);
 void UpdateTooltip();
 std::wstring FormatBytes(double bytes, int unit);

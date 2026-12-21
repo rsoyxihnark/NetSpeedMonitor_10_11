@@ -245,7 +245,7 @@ void UpdateGroups(HWND list) {
     std::vector<ProcessUsage> usage;
     std::map<DWORD, double> rates;
     if (ReadUsage(usage)) {
-        for (const ProcessUsage& row : usage) rates[row.pid] = row.sent + row.recv;
+        for (const ProcessUsage& row : usage) rates[row.pid] = row.rate;
     }
     std::map<std::wstring, Group, NoCase> counts;
     for (const Entry& entry : g_entries) {

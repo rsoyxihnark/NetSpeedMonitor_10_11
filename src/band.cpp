@@ -453,6 +453,7 @@ private:
             if (band && wparam == kTimer) {
                 AppMonitor().Sample();
                 Log();
+                if (AppSettings().Int(CoreMonitoring) == 1 && AppSettings().Int(TooltipEnable)) WatchUsage();
                 band->Refresh();
                 UpdateTooltip();
             }
