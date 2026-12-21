@@ -298,7 +298,6 @@ BEGIN
     6202, "Month"
     6203, "Today"
     6204, "Session"
-    6205, "System Uptime: %d Days %02d:%02d:%02d"
     6206, "Database error: See configuration for details!"
     6207, "Monitoring is disabled"
     6208, "Error while getting network interface data"

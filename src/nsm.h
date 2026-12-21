@@ -198,7 +198,7 @@ struct ProcessUsage {
 };
 
 bool ReadUsage(std::vector<ProcessUsage>& out);
-std::wstring ProcessName(DWORD pid);
+void DescribeProcess(DWORD pid, std::wstring& name, std::wstring& path);
 void ShowTooltip(HWND band, bool show);
 void UpdateTooltip();
 std::wstring FormatBytes(double bytes, int unit);

@@ -1,7 +1,9 @@
 #include "nsm.h"
+#include <shellapi.h>
 #include <cstdio>
 #include <cmath>
 #include <algorithm>
+#include <map>
 
 namespace {
 
@@ -11,6 +13,15 @@ HWND g_band = nullptr;
 bool g_rounded = false;
 POINT g_anchor = {0, 0};
 SIZE g_shown = {0, 0};
+std::map<std::wstring, HICON> g_icons;
+const size_t kMaxProcesses = 15;
+
+struct ProcessRow {
+    std::wstring name;
+    std::wstring path;
+    std::wstring rate;
+    double bytes;
+};
 
 struct Content {
     std::wstring title;
@@ -21,9 +32,7 @@ struct Content {
     std::wstring label[2];
     std::wstring head[3];
     std::wstring cells[2][3];
-    std::wstring process[3];
-    std::wstring processRate[3];
-    int processes = 0;
+    std::vector<ProcessRow> processes;
     std::wstring footer;
 };
 
@@ -65,14 +74,6 @@ struct Fonts {
     }
 };
 
-std::wstring Uptime() {
-    ULONGLONG seconds = GetTickCount64() / 1000;
-    wchar_t text[128];
-    std::wstring format = Str(6205);
-    swprintf(text, 128, format.c_str(), (int)(seconds / 86400), (int)(seconds / 3600 % 24), (int)(seconds / 60 % 60), (int)(seconds % 60));
-    return text;
-}
-
 std::wstring Rate(double bytes) {
     const Unit& unit = kUnits[AppSettings().Int(CoreBitrate)];
     wchar_t text[64];
@@ -87,30 +88,52 @@ std::wstring Amount(double bytes, bool giga) {
     return text;
 }
 
-void TopProcesses(Content& content) {
+std::wstring Bits(double bytes) {
+    double bits = bytes * 8;
+    wchar_t text[32];
+    if (bits >= 1e9) swprintf(text, 32, L"%.1f Gbps", bits / 1e9);
+    else if (bits >= 1e6) swprintf(text, 32, L"%.1f Mbps", bits / 1e6);
+    else if (bits >= 1e4) swprintf(text, 32, L"%.0f Kbps", bits / 1e3);
+    else swprintf(text, 32, L"%.1f Kbps", bits / 1e3);
+    return text;
+}
+
+void Processes(Content& content) {
     std::vector<ProcessUsage> usage;
     if (!ReadUsage(usage)) return;
-    std::vector<std::pair<double, std::wstring>> totals;
     for (const ProcessUsage& row : usage) {
-        double rate = row.sent + row.recv;
-        if (rate <= 0) continue;
-        std::wstring name = ProcessName(row.pid);
-        bool merged = false;
-        for (auto& total : totals) {
-            if (lstrcmpiW(total.second.c_str(), name.c_str())) continue;
-            total.first += rate;
-            merged = true;
-            break;
+        double bytes = row.sent + row.recv;
+        if (bytes <= 0) continue;
+        ProcessRow process = {};
+        DescribeProcess(row.pid, process.name, process.path);
+        auto same = std::find_if(content.processes.begin(), content.processes.end(), [&](const ProcessRow& other) { return !lstrcmpiW(other.name.c_str(), process.name.c_str()); });
+        if (same != content.processes.end()) {
+            same->bytes += bytes;
+            continue;
         }
-        if (!merged) totals.emplace_back(rate, name);
+        process.bytes = bytes;
+        content.processes.push_back(process);
     }
-    int shown = totals.size() < 3 ? (int)totals.size() : 3;
-    std::partial_sort(totals.begin(), totals.begin() + shown, totals.end(), [](const auto& a, const auto& b) { return a.first > b.first; });
-    for (int i = 0; i < shown; ++i) {
-        content.process[i] = totals[i].second;
-        content.processRate[i] = Rate(totals[i].first) + L" " + content.unit;
+    std::sort(content.processes.begin(), content.processes.end(), [](const ProcessRow& a, const ProcessRow& b) { return a.bytes > b.bytes; });
+    if (content.processes.size() > kMaxProcesses) content.processes.resize(kMaxProcesses);
+    for (ProcessRow& process : content.processes) process.rate = Bits(process.bytes);
+}
+
+HICON ProcessIcon(const std::wstring& path) {
+    auto found = g_icons.find(path);
+    if (found == g_icons.end()) {
+        SHFILEINFOW info = {};
+        if (path.empty() || !SHGetFileInfoW(path.c_str(), 0, &info, sizeof(info), SHGFI_ICON | SHGFI_SMALLICON)) info.hIcon = nullptr;
+        found = g_icons.emplace(path, info.hIcon).first;
     }
-    content.processes = shown;
+    return found->second ? found->second : LoadUiIcon(108, 16);
+}
+
+void ForgetIcons() {
+    for (const auto& icon : g_icons) {
+        if (icon.second) DestroyIcon(icon.second);
+    }
+    g_icons.clear();
 }
 
 std::wstring Label(UINT id) {
@@ -156,8 +179,8 @@ void Build() {
             content.cells[i][1] = stored ? Amount(today[r] + pending[r], giga) : L"-";
             content.cells[i][2] = Amount(session[r], giga);
         }
-        TopProcesses(content);
-        content.footer = logging && !AppDatabase().Ready() ? Str(6206) : Uptime();
+        Processes(content);
+        if (logging && !AppDatabase().Ready()) content.footer = Str(6206);
     }
     g_content = content;
 }
@@ -190,6 +213,9 @@ struct Metrics {
     int labelWidth;
     int processName;
     int processRate;
+    int icon;
+    int iconGap;
+    int row;
     int column[3];
     int content;
     SIZE total;
@@ -233,12 +259,15 @@ Metrics Measure(HDC dc, const Fonts& fonts) {
             table += out.gap + out.column[c];
         }
         table += out.labelWidth + out.gap;
-        for (int i = 0; i < g_content.processes; ++i) {
-            out.processName = Larger(out.processName, TextSize(dc, g_content.process[i]).cx);
-            out.processRate = Larger(out.processRate, TextSize(dc, g_content.processRate[i]).cx);
+        out.icon = Scale(dc, 16);
+        out.iconGap = Scale(dc, 8);
+        out.row = Larger(out.line, out.icon + Scale(dc, 6));
+        for (const ProcessRow& process : g_content.processes) {
+            out.processName = Larger(out.processName, TextSize(dc, process.name).cx);
+            out.processRate = Larger(out.processRate, TextSize(dc, process.rate).cx);
         }
-        if (out.processName > Scale(dc, 200)) out.processName = Scale(dc, 200);
-        table = Larger(table, out.processName + 3 * out.gap + out.processRate);
+        if (out.processName > Scale(dc, 220)) out.processName = Scale(dc, 220);
+        if (!g_content.processes.empty()) table = Larger(table, out.icon + out.iconGap + out.processName + 3 * out.gap + out.processRate);
         SelectObject(dc, fonts.big);
         GetTextMetricsW(dc, &text);
         out.bigLine = text.tmHeight;
@@ -256,8 +285,8 @@ Metrics Measure(HDC dc, const Fonts& fonts) {
     out.content = Larger(out.content, title < cap ? title : cap);
     int height = out.padY + out.line;
     if (g_content.live) height += out.section + out.bigLine + 2 * out.section + 1 + out.line * 3;
-    if (g_content.processes) height += out.line * g_content.processes + 2 * out.section - out.space + 1;
-    if (!g_content.footer.empty()) height += 2 * out.section + 1 + out.line;
+    if (!g_content.processes.empty()) height += 2 * out.section - out.space + 1 + out.row * (int)g_content.processes.size();
+    if (!g_content.footer.empty()) height += 2 * out.section - out.space + 1 + out.line;
     height += out.padY - out.space;
     out.total.cx = out.content + 2 * out.padX;
     out.total.cy = height;
@@ -324,21 +353,6 @@ void Paint(HWND hwnd, HDC dc) {
         Rule(dc, left, right, y, dark);
         y += 1 + metrics.section;
         SelectObject(dc, fonts.normal);
-        if (g_content.processes) {
-            SetTextAlign(dc, TA_LEFT | TA_TOP | TA_NOUPDATECP);
-            SetTextColor(dc, text);
-            for (int i = 0; i < g_content.processes; ++i) {
-                RECT name = {left, y, right - metrics.processRate - 3 * metrics.gap, y + metrics.line};
-                DrawTextW(dc, g_content.process[i].c_str(), (int)g_content.process[i].size(), &name, DT_SINGLELINE | DT_TOP | DT_LEFT | DT_NOPREFIX | DT_END_ELLIPSIS);
-                SetTextAlign(dc, TA_RIGHT | TA_BASELINE | TA_NOUPDATECP);
-                Text(dc, g_content.processRate[i], right, y + metrics.smallAscent);
-                SetTextAlign(dc, TA_LEFT | TA_TOP | TA_NOUPDATECP);
-                y += metrics.line;
-            }
-            y += metrics.section - metrics.space;
-            Rule(dc, left, right, y, dark);
-            y += 1 + metrics.section;
-        }
         int edge[3];
         edge[2] = right;
         for (int c = 1; c >= 0; --c) edge[c] = edge[c + 1] - metrics.column[c + 1] - metrics.gap;
@@ -360,6 +374,21 @@ void Paint(HWND hwnd, HDC dc) {
         }
     }
     SetTextAlign(dc, align);
+    if (!g_content.processes.empty()) {
+        y += metrics.section - metrics.space;
+        Rule(dc, left, right, y, dark);
+        y += 1 + metrics.section;
+        SelectObject(dc, fonts.normal);
+        SetTextColor(dc, text);
+        for (const ProcessRow& process : g_content.processes) {
+            DrawIconEx(dc, left, y + (metrics.row - metrics.icon) / 2, ProcessIcon(process.path), metrics.icon, metrics.icon, 0, nullptr, DI_NORMAL);
+            RECT name = {left + metrics.icon + metrics.iconGap, y, right - metrics.processRate - 3 * metrics.gap, y + metrics.row};
+            DrawTextW(dc, process.name.c_str(), (int)process.name.size(), &name, DT_SINGLELINE | DT_VCENTER | DT_LEFT | DT_NOPREFIX | DT_END_ELLIPSIS);
+            RECT rate = {right - metrics.processRate - metrics.gap, y, right, y + metrics.row};
+            DrawTextW(dc, process.rate.c_str(), (int)process.rate.size(), &rate, DT_SINGLELINE | DT_VCENTER | DT_RIGHT | DT_NOPREFIX);
+            y += metrics.row;
+        }
+    }
     if (!g_content.footer.empty()) {
         y += metrics.section - metrics.space;
         Rule(dc, left, right, y, dark);
@@ -456,6 +485,7 @@ std::wstring FormatBytes(double bytes, int unit) {
 void ShowTooltip(HWND band, bool show) {
     if (!show) {
         if (g_tip) DestroyWindow(g_tip);
+        ForgetIcons();
         return;
     }
     g_band = band;

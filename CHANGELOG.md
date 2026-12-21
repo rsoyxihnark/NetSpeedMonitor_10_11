@@ -1,5 +1,11 @@
 # Changelog
 
+## 4.1.0
+
+- The toolbar Tooltip now lists every program using the network right now, with its icon and speed, like Task Manager
+- Program speeds in the toolbar Tooltip are shown in Kbps or Mbps, whichever fits
+- The toolbar Tooltip no longer shows System Uptime
+
 ## 4.0.0
 
 - NetSpeedMonitor now needs Windows 7 or newer, so Windows XP, Windows Server 2003 and Windows Vista are no longer supported
