@@ -33,26 +33,6 @@ ErrorDlg	ErrorIcon	Icon	15	15	24	24	5242881		WixUI_Ico_Info		Information icon|
 ErrorDlg	I	PushButton	100	80	56	17	3		&Ignore		
 ErrorDlg	O	PushButton	100	80	56	17	3		OK		
 ErrorDlg	R	PushButton	100	80	56	17	3		&Retry		
-FilesInUse	Description	Text	20	23	280	20	196611		Some files that need to be updated are currently in use.		
-FilesInUse	Text	Text	20	55	330	30	3		The following applications are using files that need to be updated by this setup. Close these applications and then click &Retry to continue the installation or Exit to exit it.		
-FilesInUse	Title	Text	15	6	200	15	196611		{\WixUI_Font_Title}Files in Use		
-FilesInUse	BannerBitmap	Bitmap	0	0	370	44	1		WixUI_Bmp_Banner	Retry	
-FilesInUse	BannerLine	Line	0	44	370	0	1				
-FilesInUse	BottomLine	Line	0	234	370	0	1				
-FilesInUse	Retry	PushButton	304	243	56	17	3		&Retry	Ignore	
-FilesInUse	Ignore	PushButton	235	243	56	17	3		&Ignore	Exit	
-FilesInUse	Exit	PushButton	166	243	56	17	3		E&xit	BannerBitmap	
-FilesInUse	List	ListBox	20	87	330	130	7	FileInUseProcess			
-MsiRMFilesInUse	Description	Text	20	23	280	20	196611		Some files that need to be updated are currently in use.		
-MsiRMFilesInUse	Text	Text	20	55	330	45	3		The following applications are using files that need to be updated by this setup. You can let Setup Wizard close them and attempt to restart them or reboot the machine later.		
-MsiRMFilesInUse	Title	Text	15	6	200	15	196611		{\WixUI_Font_Title}Files in Use		
-MsiRMFilesInUse	BannerBitmap	Bitmap	0	0	370	44	1		WixUI_Bmp_Banner	OK	
-MsiRMFilesInUse	BannerLine	Line	0	44	370	0	1				
-MsiRMFilesInUse	BottomLine	Line	0	234	370	0	1				
-MsiRMFilesInUse	Cancel	PushButton	304	243	56	17	3		Cancel	ShutdownOption	
-MsiRMFilesInUse	OK	PushButton	240	243	56	17	3		OK	Cancel	
-MsiRMFilesInUse	List	ListBox	20	100	330	80	7	FileInUseProcess			
-MsiRMFilesInUse	ShutdownOption	RadioButtonGroup	26	190	305	45	3	WixUIRMOption		BannerBitmap	
 PrepareDlg	Description	Text	135	70	220	20	196611		Please wait while the Setup Wizard prepares to guide you through the installation.		
 PrepareDlg	Title	Text	135	20	220	60	196611		{\WixUI_Font_Bigger}Welcome to the [ProductName] Setup Wizard		
 PrepareDlg	Bitmap	Bitmap	0	0	370	234	1		WixUI_Bmp_Dialog	Cancel	
@@ -424,3 +404,4 @@ MaintenanceWelcomeDlg	BottomLine	Line	0	234	370	0	1
 MaintenanceWelcomeDlg	Next	PushButton	236	243	56	17	3		&Next	Cancel	
 MaintenanceWelcomeDlg	Back	PushButton	180	243	56	17	1		&Back	Next	
 MaintenanceWelcomeDlg	Cancel	PushButton	304	243	56	17	3		Cancel	Bitmap	
+VerifyReadyDlg	UpdateText	Text	25	70	320	80	2		Click Install to update to [ProductName]. The taskbar goes away for a few seconds at the end and comes back with the new version, so let Explorer finish any copying first.		

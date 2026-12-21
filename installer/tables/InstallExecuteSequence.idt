@@ -22,8 +22,9 @@ SelfRegModules		5600
 RegisterUser		6000
 RegisterProduct		6100
 FindRelatedProducts		99
-RemoveExistingProducts		1401
+RemoveExistingProducts		6650
 StopServices		1900
 DeleteServices		2000
 InstallServices		5800
 StartServices		5900
+HideToolbar	REMOVE="ALL" AND NOT UPGRADINGPRODUCTCODE	1450

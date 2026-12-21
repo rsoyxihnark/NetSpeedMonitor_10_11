@@ -7,14 +7,16 @@ FileCost		900
 CostFinalize		1000
 FatalError		-3
 UserExit		-2
-ExitDialog		-1
+ExitDialog	NOT OLDERVERSIONBEINGUPGRADED	-1
 ExecuteAction		1300
 PrepareDlg		49
 ProgressDlg		1299
 ResumeDlg	Installed AND (RESUME OR Preselected)	1297
-WelcomeDlg	NOT Installed	1298
+WelcomeDlg	NOT Installed AND NOT OLDERVERSIONBEINGUPGRADED	1298
 MaintenanceWelcomeDlg	Installed AND NOT RESUME AND NOT Preselected	1296
 LaunchConditions		100
 ValidateProductID		700
 MigrateFeatureStates		1200
 FindRelatedProducts		99
+VerifyReadyDlg	NOT Installed AND OLDERVERSIONBEINGUPGRADED	1295
+LaunchToolbar	OLDERVERSIONBEINGUPGRADED	1301

@@ -52,7 +52,8 @@ VerifyReadyDlg	Repair	Default	WixUI_InstallMode = "Repair"
 VerifyReadyDlg	RemoveNoShield	Show	WixUI_InstallMode = "Remove" AND NOT ALLUSERS
 VerifyReadyDlg	RemoveNoShield	Enable	WixUI_InstallMode = "Remove"
 VerifyReadyDlg	InstallTitle	Show	NOT Installed
-VerifyReadyDlg	InstallText	Show	NOT Installed
+VerifyReadyDlg	InstallText	Show	NOT Installed AND NOT OLDERVERSIONBEINGUPGRADED
 VerifyReadyDlg	ChangeTitle	Show	WixUI_InstallMode = "Change"
 VerifyReadyDlg	RepairTitle	Show	WixUI_InstallMode = "Repair"
 VerifyReadyDlg	RemoveTitle	Show	WixUI_InstallMode = "Remove"
+VerifyReadyDlg	UpdateText	Show	NOT Installed AND OLDERVERSIONBEINGUPGRADED

@@ -1,5 +1,14 @@
 # Changelog
 
+## 4.2.0
+
+- An update now installs over the running toolbar with one click, with no need to unpin or uninstall it or restart Explorer first
+- The taskbar goes away for about two seconds at the end of an update and comes back with the new version of the toolbar
+- Setup no longer asks to close applications or to restart the PC when the toolbar is on the taskbar
+- Uninstalling NetSpeedMonitor now takes the toolbar off the taskbar by itself
+- Fixed setup and uninstall getting stuck on "Shutting down applications" while the toolbar is on the taskbar
+- Fixed the question about showing NetSpeedMonitor on the taskbar never coming up on a PC that has not had it before
+
 ## 4.1.3
 
 - Fixed the list of programs in the toolbar Tooltip showing up seconds late, or not at all for a short download

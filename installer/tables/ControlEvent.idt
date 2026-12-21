@@ -4,7 +4,7 @@ ControlEvent	Dialog_	Control_	Event	Argument	Condition
 FatalError	Finish	EndDialog	Exit	1	1
 UserExit	Finish	EndDialog	Exit	1	1
 ExitDialog	Finish	EndDialog	Return	1	999
-ExitDialog	Finish	DoAction	LaunchToolbar	VersionNT >= 500	1
+ExitDialog	Finish	DoAction	LaunchToolbar	NOT REMOVE	1
 ErrorDlg	N	EndDialog	ErrorNo	1	1
 ErrorDlg	Y	EndDialog	ErrorYes	1	1
 ErrorDlg	A	EndDialog	ErrorAbort	1	1
@@ -12,12 +12,6 @@ ErrorDlg	C	EndDialog	ErrorCancel	1	1
 ErrorDlg	I	EndDialog	ErrorIgnore	1	1
 ErrorDlg	O	EndDialog	ErrorOk	1	1
 ErrorDlg	R	EndDialog	ErrorRetry	1	1
-FilesInUse	Retry	EndDialog	Retry	1	1
-FilesInUse	Ignore	EndDialog	Ignore	1	1
-FilesInUse	Exit	EndDialog	Exit	1	1
-MsiRMFilesInUse	Cancel	EndDialog	Exit	1	1
-MsiRMFilesInUse	OK	EndDialog	Return	1	1
-MsiRMFilesInUse	OK	RMShutdownAndRestart	0	WixUIRMOption~="UseRM"	2
 PrepareDlg	Cancel	SpawnDialog	CancelDlg	1	1
 CancelDlg	No	EndDialog	Return	1	1
 CancelDlg	Yes	EndDialog	Exit	1	1
