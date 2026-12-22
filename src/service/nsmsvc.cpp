@@ -13,6 +13,8 @@ const wchar_t kSession[] = L"NetSpeedMonitorUsage";
 // Valuable-Run-Lesson: while the Windows driver tdx is disabled (Start=4) this provider accepts the session without an error and never sends an event; tdx back at Start=1 and a restart of Windows bring them back.
 const GUID kNetwork = {0x7dd42a49, 0x5329, 0x4832, {0x8d, 0xfd, 0x43, 0xd9, 0x79, 0x15, 0x3a, 0x88}};
 const ULONGLONG kKeywords = 0x30;
+const GUID kProcess = {0x22fb2cd6, 0x0e7b, 0x422b, {0xa0, 0xc7, 0x2f, 0xad, 0x1f, 0xd0, 0xe7, 0x16}};
+const ULONGLONG kProcessKeywords = 0x10;
 const DWORD kIdle = 5000;
 
 struct Properties {
@@ -24,7 +26,7 @@ SERVICE_STATUS_HANDLE g_handle = nullptr;
 SERVICE_STATUS g_status = {SERVICE_WIN32_OWN_PROCESS, SERVICE_START_PENDING, 0, NO_ERROR, 0, 0, 0};
 HANDLE g_stop = nullptr;
 HANDLE g_wanted = nullptr;
-UsageRow* g_rows = nullptr;
+UsageMap* g_map = nullptr;
 DWORD g_used = 0;
 
 void Report(DWORD state) {
@@ -37,20 +39,41 @@ void Report(DWORD state) {
 void Count(DWORD pid, DWORD size) {
     DWORD key = pid + 1;
     if (!key) return;
+    UsageRow* rows = g_map->rows;
     if (g_used >= kUsageRows * 3 / 4) {
-        ZeroMemory(g_rows, kUsageRows * sizeof(UsageRow));
+        ZeroMemory(rows, sizeof(g_map->rows));
         g_used = 0;
     }
     DWORD at = (pid >> 2) & (kUsageRows - 1);
-    while (g_rows[at].key && g_rows[at].key != key) at = (at + 1) & (kUsageRows - 1);
-    if (!g_rows[at].key) ++g_used;
-    g_rows[at].bytes += size;
-    g_rows[at].key = key;
+    while (rows[at].key && rows[at].key != key) at = (at + 1) & (kUsageRows - 1);
+    if (!rows[at].key) ++g_used;
+    rows[at].bytes += size;
+    rows[at].key = key;
+}
+
+void Remember(const BYTE* data, DWORD size) {
+    static const wchar_t kDevice[] = L"\\Device\\";
+    const DWORD prefix = sizeof(kDevice) - sizeof(wchar_t);
+    DWORD at = 4;
+    while (at + prefix <= size && memcmp(data + at, kDevice, prefix)) ++at;
+    if (at + prefix > size) return;
+    DWORD pid;
+    memcpy(&pid, data, sizeof(pid));
+    UsageStart& start = g_map->starts[(pid >> 2) & (kUsageStarts - 1)];
+    DWORD length = size - at < sizeof(start.path) - sizeof(wchar_t) ? size - at : sizeof(start.path) - sizeof(wchar_t);
+    InterlockedExchange(&start.pid, 0);
+    ZeroMemory(start.path, sizeof(start.path));
+    memcpy(start.path, data + at, length & ~1u);
+    InterlockedExchange(&start.pid, (LONG)pid);
 }
 
 void WINAPI OnEvent(PEVENT_RECORD record) {
     static const BYTE kLoopback[16] = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1};
     const BYTE* data = (const BYTE*)record->UserData;
+    if (IsEqualGUID(record->EventHeader.ProviderId, kProcess)) {
+        if (record->EventHeader.EventDescriptor.Id == 1) Remember(data, record->UserDataLength);
+        return;
+    }
     switch (record->EventHeader.EventDescriptor.Id) {
     case 10:
     case 11:
@@ -106,6 +129,7 @@ bool Start(TRACEHANDLE& consumer, HANDLE& thread) {
     log.ProcessTraceMode = PROCESS_TRACE_MODE_REAL_TIME | PROCESS_TRACE_MODE_EVENT_RECORD;
     log.EventRecordCallback = OnEvent;
     bool enabled = EnableTraceEx2(session, &kNetwork, EVENT_CONTROL_CODE_ENABLE_PROVIDER, TRACE_LEVEL_INFORMATION, kKeywords, 0, 0, nullptr) == ERROR_SUCCESS;
+    EnableTraceEx2(session, &kProcess, EVENT_CONTROL_CODE_ENABLE_PROVIDER, TRACE_LEVEL_INFORMATION, kProcessKeywords, 0, 0, nullptr);
     consumer = enabled ? OpenTraceW(&log) : INVALID_PROCESSTRACE_HANDLE;
     thread = consumer != INVALID_PROCESSTRACE_HANDLE ? CreateThread(nullptr, 0, Consume, &consumer, 0, nullptr) : nullptr;
     if (thread) return true;
@@ -135,7 +159,7 @@ HANDLE Shared(const wchar_t* sddl, bool mapping) {
     PSECURITY_DESCRIPTOR descriptor = nullptr;
     if (!ConvertStringSecurityDescriptorToSecurityDescriptorW(sddl, SDDL_REVISION_1, &descriptor, nullptr)) return nullptr;
     SECURITY_ATTRIBUTES attributes = {sizeof(attributes), descriptor, FALSE};
-    HANDLE handle = mapping ? CreateFileMappingW(INVALID_HANDLE_VALUE, &attributes, PAGE_READWRITE, 0, kUsageRows * sizeof(UsageRow), kUsageMap) : CreateEventW(&attributes, FALSE, FALSE, kUsageWanted);
+    HANDLE handle = mapping ? CreateFileMappingW(INVALID_HANDLE_VALUE, &attributes, PAGE_READWRITE, 0, sizeof(UsageMap), kUsageMap) : CreateEventW(&attributes, FALSE, FALSE, kUsageWanted);
     LocalFree(descriptor);
     return handle;
 }
@@ -154,9 +178,9 @@ void WINAPI ServiceMain(DWORD, LPWSTR*) {
     g_stop = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     g_wanted = Shared(L"D:(A;;GA;;;SY)(A;;0x100002;;;AU)", false);
     HANDLE mapping = Shared(L"D:(A;;GA;;;SY)(A;;GR;;;AU)", true);
-    g_rows = mapping ? (UsageRow*)MapViewOfFile(mapping, FILE_MAP_WRITE, 0, 0, 0) : nullptr;
-    if (g_stop && g_wanted && g_rows) {
-        ZeroMemory(g_rows, kUsageRows * sizeof(UsageRow));
+    g_map = mapping ? (UsageMap*)MapViewOfFile(mapping, FILE_MAP_WRITE, 0, 0, 0) : nullptr;
+    if (g_stop && g_wanted && g_map) {
+        ZeroMemory(g_map->rows, sizeof(g_map->rows));
         Report(SERVICE_RUNNING);
         Run();
     } else {

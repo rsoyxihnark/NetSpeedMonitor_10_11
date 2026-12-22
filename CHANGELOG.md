@@ -1,5 +1,11 @@
 # Changelog
 
+## 4.3.0
+
+- The toolbar Tooltip and Connections now show the name of the program where they used to show only a PID
+- A program that has already closed keeps its name and icon in the toolbar Tooltip instead of turning into a PID
+- Windows services are now listed by name, such as svchost.exe: DNS Client, in the toolbar Tooltip and Connections
+
 ## 4.2.0
 
 - An update now installs over the running toolbar with one click, with no need to unpin or uninstall it or restart Explorer first

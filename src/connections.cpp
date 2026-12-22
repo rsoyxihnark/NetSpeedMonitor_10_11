@@ -133,15 +133,9 @@ void Describe(DWORD pid, std::map<DWORD, std::pair<std::wstring, std::wstring>>&
     entry.pid = pid;
     auto found = cache.find(pid);
     if (found == cache.end()) {
+        std::wstring name = L"System Idle Process";
         std::wstring path;
-        HANDLE process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
-        if (process) {
-            wchar_t buffer[MAX_PATH];
-            DWORD size = MAX_PATH;
-            if (QueryFullProcessImageNameW(process, 0, buffer, &size)) path = buffer;
-            CloseHandle(process);
-        }
-        std::wstring name = path.empty() ? (pid == 0 ? L"System Idle Process" : pid == 4 ? L"System" : L"") : path.substr(path.find_last_of(L'\\') + 1);
+        if (pid) DescribeProcess(pid, name, path);
         found = cache.emplace(pid, std::make_pair(name, path)).first;
     }
     entry.process = found->second.first;
@@ -212,10 +206,6 @@ void Collect(HWND dialog) {
     settings.SetInt(ConnectionsHostnames, resolve);
 }
 
-std::wstring GroupName(const Entry& entry) {
-    return entry.process.empty() ? Str(6801) + L" " + std::to_wstring(entry.pid) : entry.process;
-}
-
 struct Group {
     int count = 0;
     double rate = 0;
@@ -249,7 +239,7 @@ void UpdateGroups(HWND list) {
     }
     std::map<std::wstring, Group, NoCase> counts;
     for (const Entry& entry : g_entries) {
-        Group& group = counts[GroupName(entry)];
+        Group& group = counts[entry.process];
         ++group.count;
         auto rate = rates.find(entry.pid);
         if (rate == rates.end()) continue;
@@ -374,7 +364,7 @@ void Fill(HWND dialog) {
         item.iItem = at;
         item.lParam = (LPARAM)i;
         item.iImage = IconIndex(entry.path);
-        item.iGroupId = g_groups[GroupName(entry)];
+        item.iGroupId = g_groups[entry.process];
         item.pszText = (LPWSTR)entry.process.c_str();
         at = ListView_InsertItem(list, &item);
         if (at < 0) continue;
