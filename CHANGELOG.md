@@ -1,5 +1,12 @@
 # Changelog
 
+## 4.3.1
+
+- Fixed the toolbar Tooltip changing too often to read, it now updates every half second
+- Fixed the toolbar Tooltip jumping around and updating each time the mouse moves over the toolbar
+- Fixed program speeds in the toolbar Tooltip starting far too high or too low in the first second after you hover
+- The toolbar Tooltip is now smaller, with smaller text and less empty space
+
 ## 4.3.0
 
 - The toolbar Tooltip and Connections now show the name of the program where they used to show only a PID

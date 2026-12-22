@@ -9,6 +9,7 @@ namespace {
 
 const DWORD kWindow = 900;
 const DWORD kRecent = 5000;
+const DWORD kFresh = 750;
 
 struct Sample {
     DWORD tick;
@@ -109,7 +110,8 @@ std::wstring ServiceIn(DWORD pid) {
 
 bool ReadUsage(std::vector<ProcessUsage>& out) {
     out.clear();
-    if (!SampleUsage()) return false;
+    bool fresh = !g_samples.empty() && GetTickCount() - g_samples.back().tick < kFresh;
+    if (!fresh && !SampleUsage()) return false;
     const Sample& now = g_samples.back();
     const Sample& oldest = g_samples.front();
     const Sample* base = &oldest;
@@ -146,6 +148,7 @@ void WatchUsage() {
     std::vector<ProcessUsage> usage;
     std::wstring name;
     std::wstring path;
+    SampleUsage();
     ReadUsage(usage);
     for (const ProcessUsage& row : usage) {
         if (!g_names.count(row.pid)) DescribeProcess(row.pid, name, path);

@@ -15,7 +15,6 @@ POINT g_anchor = {0, 0};
 SIZE g_shown = {0, 0};
 std::map<std::wstring, HICON> g_icons;
 const size_t kMaxProcesses = 15;
-const UINT kRefresh = 1;
 
 struct ProcessRow {
     std::wstring name;
@@ -65,9 +64,9 @@ HFONT TipFont(int weight, int percent) {
 }
 
 struct Fonts {
-    HFONT normal = TipFont(FW_NORMAL, 100);
-    HFONT bold = TipFont(FW_SEMIBOLD, 100);
-    HFONT big = TipFont(FW_SEMIBOLD, 170);
+    HFONT normal = TipFont(FW_NORMAL, 90);
+    HFONT bold = TipFont(FW_SEMIBOLD, 90);
+    HFONT big = TipFont(FW_SEMIBOLD, 125);
     ~Fonts() {
         DeleteObject(normal);
         DeleteObject(bold);
@@ -234,11 +233,11 @@ int SpeedStart(const Metrics& metrics) {
 
 Metrics Measure(HDC dc, const Fonts& fonts) {
     Metrics out = {};
-    out.padX = Scale(dc, 14);
-    out.padY = Scale(dc, 10);
-    out.gap = Scale(dc, 12);
-    out.space = Scale(dc, 3);
-    out.section = Scale(dc, 8);
+    out.padX = Scale(dc, 10);
+    out.padY = Scale(dc, 8);
+    out.gap = Scale(dc, 10);
+    out.space = Scale(dc, 2);
+    out.section = Scale(dc, 5);
     out.arrowGap = Scale(dc, 4);
     HGDIOBJ old = SelectObject(dc, fonts.bold);
     int title = TextSize(dc, g_content.title).cx;
@@ -261,13 +260,13 @@ Metrics Measure(HDC dc, const Fonts& fonts) {
         }
         table += out.labelWidth + out.gap;
         out.icon = Scale(dc, 16);
-        out.iconGap = Scale(dc, 8);
-        out.row = Larger(out.line, out.icon + Scale(dc, 6));
+        out.iconGap = Scale(dc, 6);
+        out.row = Larger(out.line, out.icon + Scale(dc, 2));
         for (const ProcessRow& process : g_content.processes) {
             out.processName = Larger(out.processName, TextSize(dc, process.name).cx);
             out.processRate = Larger(out.processRate, TextSize(dc, process.rate).cx);
         }
-        if (out.processName > Scale(dc, 220)) out.processName = Scale(dc, 220);
+        if (out.processName > Scale(dc, 200)) out.processName = Scale(dc, 200);
         if (!g_content.processes.empty()) table = Larger(table, out.icon + out.iconGap + out.processName + 3 * out.gap + out.processRate);
         SelectObject(dc, fonts.big);
         GetTextMetricsW(dc, &text);
@@ -281,7 +280,7 @@ Metrics Measure(HDC dc, const Fonts& fonts) {
         speeds = out.speedWidth[0] + 3 * out.gap + out.speedWidth[1];
     }
     SelectObject(dc, old);
-    int cap = Scale(dc, 320);
+    int cap = Scale(dc, 290);
     out.content = Larger(Larger(table, speeds), footer);
     out.content = Larger(out.content, title < cap ? title : cap);
     int height = out.padY + out.line;
@@ -452,13 +451,6 @@ LRESULT CALLBACK TipProc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam) 
         EndPaint(hwnd, &paint);
         return 0;
     }
-    case WM_TIMER:
-        if (g_content.live) {
-            Processes(g_content);
-            Place(false);
-            InvalidateRect(hwnd, nullptr, FALSE);
-        }
-        return 0;
     case WM_ERASEBKGND:
         return 1;
     case WM_NCHITTEST:
@@ -505,20 +497,18 @@ void ShowTooltip(HWND band, bool show) {
         ForgetIcons();
         return;
     }
+    if (g_tip) return;
     g_band = band;
-    if (!g_tip) {
-        WNDCLASSW cls = {};
-        cls.lpfnWndProc = TipProc;
-        cls.hInstance = g_module;
-        cls.hCursor = LoadCursorW(nullptr, IDC_ARROW);
-        cls.lpszClassName = kClass;
-        cls.style = CS_DROPSHADOW;
-        RegisterClassW(&cls);
-        g_tip = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_NOACTIVATE, kClass, L"", WS_POPUP, 0, 0, 1, 1, nullptr, nullptr, g_module, nullptr);
-        if (!g_tip) return;
-        RoundCorners(g_tip);
-        SetTimer(g_tip, kRefresh, 250, nullptr);
-    }
+    WNDCLASSW cls = {};
+    cls.lpfnWndProc = TipProc;
+    cls.hInstance = g_module;
+    cls.hCursor = LoadCursorW(nullptr, IDC_ARROW);
+    cls.lpszClassName = kClass;
+    cls.style = CS_DROPSHADOW;
+    RegisterClassW(&cls);
+    g_tip = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_NOACTIVATE, kClass, L"", WS_POPUP, 0, 0, 1, 1, nullptr, nullptr, g_module, nullptr);
+    if (!g_tip) return;
+    RoundCorners(g_tip);
     Build();
     Place(true);
     ShowWindow(g_tip, SW_SHOWNOACTIVATE);

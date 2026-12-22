@@ -291,7 +291,7 @@ private:
         g_band = this;
         AppMonitor().Sample();
         shown = Measure();
-        SetTimer(window, kTimer, 1000, nullptr);
+        SetTimer(window, kTimer, 500, nullptr);
         if (AppSettings().Int(DialogWelcome)) PostMessageW(window, WM_APP_WELCOME, 0, 0);
     }
 
@@ -451,10 +451,13 @@ private:
             break;
         case WM_TIMER:
             if (band && wparam == kTimer) {
-                AppMonitor().Sample();
-                Log();
+                band->second = !band->second;
+                if (band->second) {
+                    AppMonitor().Sample();
+                    Log();
+                    band->Refresh();
+                }
                 if (AppSettings().Int(CoreMonitoring) == 1 && AppSettings().Int(TooltipEnable)) WatchUsage();
-                band->Refresh();
                 UpdateTooltip();
             }
             return 0;
@@ -512,6 +515,7 @@ private:
     DWORD bandId = 0;
     BOOL composited = FALSE;
     SIZE shown = {};
+    bool second = true;
 };
 
 class Factory : public IClassFactory {
