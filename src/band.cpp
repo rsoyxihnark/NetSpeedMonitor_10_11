@@ -755,6 +755,10 @@ HWND TaskbarBandWindow() {
     return g_hostBand ? g_hostBand->Window() : nullptr;
 }
 
+bool TaskbarHostMode() {
+    return g_hostBand != nullptr;
+}
+
 SIZE MeasureTaskbarBand() {
     if (!g_hostBand) return SIZE{0, 0};
     return g_hostBand->HostMeasure();

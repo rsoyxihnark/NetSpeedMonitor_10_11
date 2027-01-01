@@ -172,8 +172,6 @@ enum Command {
     CmdResetSession = 8009,
     CmdImport = 8010,
     CmdExport = 8011,
-    CmdWebsite = 8012,
-    CmdDocumentation = 8013,
     CmdClose = 8015
 };
 
@@ -185,6 +183,7 @@ void CloseToolbar();
 HWND CreateTaskbarBand();
 void DestroyTaskbarBand();
 HWND TaskbarBandWindow();
+bool TaskbarHostMode();
 SIZE MeasureTaskbarBand();
 void NotifyTaskbarHost();
 void CloseTaskbarHost();
@@ -214,7 +213,6 @@ void ShowTooltip(HWND band, bool show);
 void UpdateTooltip();
 std::wstring FormatBytes(double bytes, int unit);
 std::wstring DatabaseStatus();
-void OpenUrl(const wchar_t* url);
 void PrepareLinks(HWND dialog, const int* ids, int count);
 INT_PTR LinkMessage(HWND dialog, UINT message, WPARAM wparam, LPARAM lparam);
 COLORREF DefaultTextColor();
@@ -247,7 +245,3 @@ void SetButtonIcon(HWND dialog, int id, UINT icon);
 INT_PTR DarkMessage(HWND dialog, UINT message, WPARAM wparam, LPARAM lparam);
 COLORREF LinkColor();
 COLORREF AccentText(bool dark);
-
-extern const wchar_t kWebsiteCom[];
-extern const wchar_t kDocsCom[];
-extern const wchar_t kNotesCom[];

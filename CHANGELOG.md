@@ -1,5 +1,10 @@
 # Changelog
 
+## 4.4.2
+
+- The old author's name, copyright notices and website links are gone from the program and the installer
+- The Configuration window title now shows the NetSpeedMonitor version and whether the Windows 10 or Windows 11 taskbar is in use
+
 ## 4.4.1
 
 - Fixed the toolbar menu on the new Windows 11 taskbar only opening occasionally when right clicked

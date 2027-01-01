@@ -27,21 +27,17 @@ BEGIN
     CONTROL "Help", 1029, "Static", 0x50020000, 283, 115, 16, 8, 0x0
 END
 
-2000 DIALOGEX 0, 0, 208, 159
+2000 DIALOGEX 0, 0, 208, 110
 STYLE 0x80c800c8
 FONT 9, "Segoe UI", 400, 0, 0x1
 BEGIN
     CONTROL "NetSpeedMonitor", 4001, "Static", 0x50020000, 66, 12, 126, 8, 0x0
     CONTROL "Version", 4002, "Static", 0x50020000, 66, 24, 126, 8, 0x0
-    CONTROL "Copyright (c) 2006-2010 Florian Gilles", 4003, "Static", 0x50020000, 66, 48, 126, 8, 0x0
+    CONTROL "Copyright (c) rsoyxihnark", 4003, "Static", 0x50020000, 66, 48, 126, 8, 0x0
     CONTROL "All rights reserved.", 4004, "Static", 0x50020000, 66, 60, 66, 8, 0x0
     CONTROL "Build", 4005, "Static", 0x50020000, 66, 72, 126, 8, 0x0
-    CONTROL "Online Documentation", 4006, "Static", 0x50020000, 66, 84, 79, 8, 0x0
-    CONTROL "Website:", 4007, "Static", 0x50020000, 12, 102, 30, 8, 0x0
-    CONTROL "www.FlorianGilles.com/software", 4008, "Static", 0x50020000, 66, 102, 126, 8, 0x0
-    CONTROL "OK", 4013, "Button", 0x50010001, 150, 138, 50, 14, 0x0
+    CONTROL "OK", 4013, "Button", 0x50010001, 150, 88, 50, 14, 0x0
     CONTROL "", 4000, "Static", 0x50000003, 18, 8, 20, 20, 0x0
-    CONTROL "Release Notes", 4012, "Button", 0x50010000, 84, 138, 62, 14, 0x0
 END
 
 2001 DIALOGEX 0, 0, 210, 154
@@ -172,7 +168,6 @@ BEGIN
     CONTROL "Options:", 4804, "Static", 0x50020000, 12, 54, 28, 8, 0x0
     CONTROL "Upgrade existing values", 4805, "Button", 0x50000009, 54, 54, 93, 10, 0x0
     CONTROL "Insert as new Traffic Data", 4806, "Button", 0x50000009, 54, 66, 100, 10, 0x0
-    CONTROL "Online Help", 4814, "Static", 0x50020000, 162, 55, 40, 8, 0x1000
     CONTROL "Status", 4807, "Static", 0x50020000, 12, 84, 186, 8, 0x0
     CONTROL "", 4808, "msctls_progress32", 0x50800000, 12, 96, 132, 12, 0x0
     CONTROL "Start", 4809, "Button", 0x50010000, 150, 96, 50, 14, 0x0
@@ -193,7 +188,6 @@ BEGIN
     CONTROL "", 4703, "Button", 0x50010040, 180, 30, 20, 14, 0x0
     CONTROL "Options:", 4704, "Static", 0x50020000, 12, 54, 28, 8, 0x0
     CONTROL "Add description row", 4705, "Button", 0x50010003, 54, 54, 79, 10, 0x0
-    CONTROL "Online Help", 4713, "Static", 0x50020000, 162, 55, 40, 8, 0x1000
     CONTROL "Status", 4706, "Static", 0x50020000, 12, 84, 186, 8, 0x0
     CONTROL "", 4707, "msctls_progress32", 0x50800000, 12, 96, 132, 12, 0x0
     CONTROL "Start", 4708, "Button", 0x50010000, 150, 96, 50, 14, 0x0
@@ -252,9 +246,6 @@ BEGIN
             MENUITEM "Reset Session", 8009
             MENUITEM "Traffic Import Wizard", 8010
             MENUITEM "Traffic Export Wizard", 8011
-            MENUITEM SEPARATOR
-            MENUITEM "NetSpeedMonitor Website", 8012
-            MENUITEM "Online Documentation", 8013
         END
         MENUITEM SEPARATOR
         MENUITEM "Close", 8015
@@ -283,7 +274,7 @@ BEGIN
     6112, "Sent"
     6113, "Received"
     6114, "Total"
-    6115, "Warning\n\nThe author of NetSpeedMonitor reserves the right not to be responsible for the correctness and completeness of the information provided!\n\nSee online documentation for further information."
+    6115, "Warning\n\nThe information provided may not be correct or complete. Use it at your own risk."
     6130, "Clear database\n\nYou are going to clear the database. All monitored data will be deleted. Are you sure?"
     6131, "Database successfully cleared"
     6132, "Failed to clear database"
@@ -310,8 +301,6 @@ BEGIN
     6306, "Open Data Traffic Dialog"
     6307, "Open Data Traffic Import"
     6308, "Open Data Traffic Export"
-    6309, "Open Website"
-    6310, "Open Release Notes"
     6311, "Open Network Connections"
     6312, "Open Network Explorer"
     6313, "Change Network Interface"
@@ -344,7 +333,6 @@ BEGIN
     6808, "%ls (%d connections, %ls)"
     15010, "Database Traffic Logging"
     15011, "If Database Traffic Logging is enabled, NetSpeedMonitor will monitor the amount of data transferred by the selected network interface and save it in a database."
-    15012, "See online documentation for further information."
     16010, "Having troubles with the Tooltip?"
     16011, "Often, the Tooltip isn't shown although it is enabled in the configuration."
     16012, "This problem can be caused by a variety of issues. The most likely cause is, that tooltips are disabled system-wide (for example by a tweaking tool)."

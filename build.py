@@ -31,6 +31,9 @@ RT_VERSION = 16
 PAYPAL = re.compile(rb"(?i)paypal|p\0a\0y\0p\0a\0l\0")
 EMAIL = re.compile(rb"[A-Za-z0-9._%+-]{2,}@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}")
 EMAIL_WIDE = re.compile(rb"(?:[A-Za-z0-9._%+-]\0){2,}@\0(?:[A-Za-z0-9-]\0)+(?:\.\0(?:[A-Za-z0-9-]\0)+)*\.\0(?:[A-Za-z]\0){2,}")
+CREDIT = re.compile(rb"(?i)florian|gilles|floriangilles|f\0l\0o\0r\0i\0a\0n\0|g\0i\0l\0l\0e\0s\0")
+CREDIT_TEXT = re.compile(r"florian|gilles|floriangilles", re.I)
+VERSION_STRINGS = {"CompanyName": "rsoyxihnark", "LegalCopyright": "Copyright (c) rsoyxihnark"}
 SWITCH = re.compile(rb"\x8b[\x84\x8c\x94\x9c\xa4\xac\xb4\xbc][\x80-\xbf](....)", re.S)
 
 
@@ -151,6 +154,8 @@ def stamp(source, target, version):
     for block in walk(root):
         if block.kind == 1 and block.key in ("FileVersion", "ProductVersion"):
             block.value = (text + "\0").encode("utf-16-le")
+        elif block.kind == 1 and block.key in VERSION_STRINGS:
+            block.value = (VERSION_STRINGS[block.key] + "\0").encode("utf-16-le")
     rebuilt = build_block(root)
     if len(rebuilt) > size:
         sys.exit(f"{source} has no room for version {version}")
@@ -406,11 +411,18 @@ def verify(msi, version):
                 problems.append(f"{row[0]} still carries a PayPal link")
             if EMAIL.search(data) or EMAIL_WIDE.search(data):
                 problems.append(f"{row[0]} still carries an e-mail address")
+            if CREDIT.search(data):
+                problems.append(f"{row[0]} still carries an old author credit")
             spec = patches["files"].get(f"{row[1]}/{row[2].split('|')[-1]}")
             if spec and filled_switch_cases(data, spec["fill"]):
                 problems.append(f"{row[0]} has switch cases that jump into code its patch filled with int3")
     finally:
         shutil.rmtree(work, ignore_errors=True)
+    for name in ("Property", "_SummaryInformation", "Control"):
+        for row in export(msi, name).rows:
+            for field in row:
+                if CREDIT_TEXT.search(field):
+                    problems.append(f"{name} still carries an old author credit")
     if problems:
         sys.exit(f"Built installer disagrees with VERSION {version}:\n" + "\n".join(problems))
 

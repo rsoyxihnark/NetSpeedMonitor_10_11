@@ -1,11 +1,6 @@
 #include "nsm.h"
-#include <shellapi.h>
 #include <commctrl.h>
 #include <cwchar>
-
-const wchar_t kWebsiteCom[] = L"http://www.floriangilles.com/software/netspeedmonitor";
-const wchar_t kDocsCom[] = L"http://www.floriangilles.com/software/netspeedmonitor/documentation";
-const wchar_t kNotesCom[] = L"http://www.floriangilles.com/software/netspeedmonitor/releasenotes";
 
 namespace {
 
@@ -184,10 +179,6 @@ void CenterWindow(HWND window) {
     if (x < info.rcWork.left) x = info.rcWork.left;
     if (y < info.rcWork.top) y = info.rcWork.top;
     SetWindowPos(window, nullptr, x, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
-}
-
-void OpenUrl(const wchar_t* url) {
-    ShellExecuteW(nullptr, L"open", url, nullptr, nullptr, SW_SHOWNORMAL);
 }
 
 void PrepareLinks(HWND dialog, const int* ids, int count) {

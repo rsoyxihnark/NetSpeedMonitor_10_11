@@ -320,8 +320,6 @@ void RunExport(HWND dialog) {
 }
 
 INT_PTR CALLBACK WizardProc(HWND dialog, UINT message, WPARAM wparam, LPARAM lparam) {
-    INT_PTR link = LinkMessage(dialog, message, wparam, lparam);
-    if (link) return link;
     INT_PTR dark = DarkMessage(dialog, message, wparam, lparam);
     if (dark) return dark;
     bool import = GetDlgItem(dialog, 4802) != nullptr;
@@ -335,8 +333,6 @@ INT_PTR CALLBACK WizardProc(HWND dialog, UINT message, WPARAM wparam, LPARAM lpa
         if (import) CheckRadioButton(dialog, 4805, 4806, 4805);
         else CheckDlgButton(dialog, 4705, BST_CHECKED);
         EnableWindow(GetDlgItem(dialog, start), FALSE);
-        static const int links[] = {4814, 4713};
-        PrepareLinks(dialog, links, 2);
         return TRUE;
     }
     case WM_COMMAND:
@@ -350,10 +346,6 @@ INT_PTR CALLBACK WizardProc(HWND dialog, UINT message, WPARAM wparam, LPARAM lpa
             break;
         case 4708:
             RunExport(dialog);
-            break;
-        case 4814:
-        case 4713:
-            if (HIWORD(wparam) == STN_CLICKED) OpenUrl(kDocsCom);
             break;
         case 4815:
         case 4714:

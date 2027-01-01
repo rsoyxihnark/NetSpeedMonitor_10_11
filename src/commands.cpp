@@ -92,8 +92,6 @@ void Step(SettingId id, int count) {
 }
 
 INT_PTR CALLBACK InfoProc(HWND dialog, UINT message, WPARAM wparam, LPARAM lparam) {
-    INT_PTR link = LinkMessage(dialog, message, wparam, lparam);
-    if (link) return link;
     INT_PTR dark = DarkMessage(dialog, message, wparam, lparam);
     if (dark) return dark;
     switch (message) {
@@ -111,8 +109,6 @@ INT_PTR CALLBACK InfoProc(HWND dialog, UINT message, WPARAM wparam, LPARAM lpara
         GetDlgItemTextW(dialog, 4005, label, 64);
         swprintf(text, 128, L"%ls %hs %hs", label, __DATE__, __TIME__);
         SetDlgItemTextW(dialog, 4005, text);
-        static const int links[] = {4006, 4008};
-        PrepareLinks(dialog, links, 2);
         LOGFONTW title = {};
         GetObjectW((HFONT)SendDlgItemMessageW(dialog, 4001, WM_GETFONT, 0, 0), sizeof(title), &title);
         title.lfWeight = FW_SEMIBOLD;
@@ -127,15 +123,6 @@ INT_PTR CALLBACK InfoProc(HWND dialog, UINT message, WPARAM wparam, LPARAM lpara
     }
     case WM_COMMAND:
         switch (LOWORD(wparam)) {
-        case 4006:
-            if (HIWORD(wparam) == STN_CLICKED) OpenUrl(kDocsCom);
-            break;
-        case 4008:
-            if (HIWORD(wparam) == STN_CLICKED) OpenUrl(kWebsiteCom);
-            break;
-        case 4012:
-            OpenUrl(kNotesCom);
-            break;
         case 4013:
         case IDOK:
         case IDCANCEL:
@@ -180,8 +167,6 @@ void RunCommand(HWND, int command) {
     case CmdResetSession: ResetSession(); break;
     case CmdImport: ShowImport(nullptr); break;
     case CmdExport: ShowExport(nullptr); break;
-    case CmdWebsite: OpenUrl(kWebsiteCom); break;
-    case CmdDocumentation: OpenUrl(kDocsCom); break;
     case CmdClose:
         if (SHMessageBoxCheckW(nullptr, Str(6000).c_str(), L"NetSpeedMonitor", MB_YESNO | MB_ICONQUESTION, IDYES, kCloseCheck) == IDYES) CloseToolbar();
         break;
@@ -197,8 +182,6 @@ void RunDoubleClick(HWND owner) {
     case 5: RunCommand(owner, CmdDataTraffic); break;
     case 6: RunCommand(owner, CmdImport); break;
     case 7: RunCommand(owner, CmdExport); break;
-    case 8: OpenUrl(kWebsiteCom); break;
-    case 9: OpenUrl(kNotesCom); break;
     case 10: RunCommand(owner, CmdNetworkConnections); break;
     case 11: RunCommand(owner, CmdNetworkExplorer); break;
     case 12: StepInterface(); break;

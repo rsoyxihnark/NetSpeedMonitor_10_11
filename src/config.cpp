@@ -1,4 +1,5 @@
 #include "nsm.h"
+#include "version.h"
 #include <commctrl.h>
 #include <commdlg.h>
 #include <uxtheme.h>
@@ -113,7 +114,7 @@ INT_PTR CALLBACK GeneralProc(HWND dialog, UINT message, WPARAM wparam, LPARAM lp
         Check(dialog, 4109, settings.Int(CoreMonitoring) == 1);
         Clear(dialog, 4115);
         for (int i = 0; i < 17; ++i) {
-            if (i != 1) AddItem(dialog, 4115, Str(6301 + i), i);
+            if (i != 1 && i != 8 && i != 9) AddItem(dialog, 4115, Str(6301 + i), i);
         }
         SelectData(dialog, 4115, settings.Int(CoreDoubleClick));
         return TRUE;
@@ -457,13 +458,14 @@ void ShowConfiguration(HWND owner) {
         if (size.cx > g_pageSize.cx) g_pageSize.cx = size.cx;
         if (size.cy > g_pageSize.cy) g_pageSize.cy = size.cy;
     }
+    std::wstring caption = std::wstring(L"NetSpeedMonitor ") + NSM_VERSION_TEXT + (TaskbarHostMode() ? L" (Windows 11)" : L" (Windows 10)");
     PROPSHEETHEADERW header = {};
     header.dwSize = sizeof(header);
     header.dwFlags = PSH_PROPSHEETPAGE | PSH_USEHICON | PSH_USECALLBACK | PSH_NOCONTEXTHELP;
     header.hwndParent = owner;
     header.hInstance = g_module;
     header.hIcon = LoadUiIcon(100, 16);
-    header.pszCaption = L"NetSpeedMonitor";
+    header.pszCaption = caption.c_str();
     header.nPages = 5;
     header.ppsp = pages;
     header.pfnCallback = SheetCallback;
