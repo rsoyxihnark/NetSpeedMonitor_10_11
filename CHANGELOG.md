@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.4.3
+
+- Setup now installs only the toolbar method Windows 10 or Windows 11 uses, so setup is faster and less is left on disk
+
 ## 4.4.2
 
 - The old author's name, copyright notices and website links are gone from the program and the installer

@@ -22,6 +22,7 @@ DIST = ROOT / "dist"
 SRC = ROOT / "src"
 CORE = "Core601"
 SERVICE = "Service"
+HOST = "Host"
 MINGW = "x86_64-w64-mingw32-"
 SQLITE_URL = "https://www.sqlite.org/2026/sqlite-amalgamation-3540100.zip"
 SQLITE_SHA3 = "92281c86e2957f9b9305890f9ac04204caa7b677cc868dc326d942689df28e30"
@@ -319,7 +320,7 @@ def build(version, core, service, host):
             spec = patches["files"].get(f"{row[1]}/{name}")
             if row[1] == CORE and name == "nsm.dll":
                 source = core
-            if row[1] == CORE and name == "nsmbar.exe":
+            if row[1] == HOST:
                 source = host
             if row[1] == SERVICE:
                 source = service
@@ -423,6 +424,19 @@ def verify(msi, version):
             for field in row:
                 if CREDIT_TEXT.search(field):
                     problems.append(f"{name} still carries an old author credit")
+    components = {row[0]: row for row in export(msi, "Component").rows}
+    if "OSBUILD" not in components.get(HOST, ["", "", "", "", ""])[4]:
+        problems.append("the Windows 11 toolbar host is not limited to Windows 11")
+    searches = {row[0]: row[1] for row in export(msi, "AppSearch").rows}
+    if searches.get("OSBUILD") != "OSBuildNumber":
+        problems.append("the Windows build search is missing")
+    files = {row[0]: row for row in export(msi, "File").rows}
+    if not files.get("host_exe_x64") or files["host_exe_x64"][1] != HOST:
+        problems.append("nsmbar.exe is not in the Windows 11 component")
+    sequence = {row[0]: row[1] for row in export(msi, "InstallExecuteSequence").rows}
+    for action in ("SelfRegModules", "SelfUnregModules"):
+        if "OSBUILD" not in sequence.get(action, ""):
+            problems.append(f"{action} is not limited to Windows 10")
     if problems:
         sys.exit(f"Built installer disagrees with VERSION {version}:\n" + "\n".join(problems))
 

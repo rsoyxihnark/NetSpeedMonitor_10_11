@@ -16,9 +16,9 @@ ValidateProductID		700
 MigrateFeatureStates		1200
 ProcessComponents		1600
 UnpublishFeatures		1800
-SelfUnregModules		2200
+SelfUnregModules	NOT (VersionNT >= 1000 AND OSBUILD >= "22000")	2200
 RemoveFiles		3500
-SelfRegModules		5600
+SelfRegModules	NOT (VersionNT >= 1000 AND OSBUILD >= "22000")	5600
 RegisterUser		6000
 RegisterProduct		6100
 FindRelatedProducts		99
