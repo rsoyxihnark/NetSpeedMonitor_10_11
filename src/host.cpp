@@ -211,6 +211,10 @@ void CloseTaskbarHost() {
     if (g_control) PostMessageW(g_control, WM_CLOSE, 0, 0);
 }
 
+HWND TaskbarMenuOwner() {
+    return g_control;
+}
+
 HRESULT ShowTaskbarHost() {
     if (!SetHostStartup(true)) return E_FAIL;
     if (HostRunning()) {

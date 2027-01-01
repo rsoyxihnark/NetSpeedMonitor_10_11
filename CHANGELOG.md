@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.4.1
+
+- Fixed the toolbar menu on the new Windows 11 taskbar only opening occasionally when right clicked
+
 ## 4.4.0
 
 - NetSpeedMonitor now sits on the new Windows 11 taskbar next to the notification area

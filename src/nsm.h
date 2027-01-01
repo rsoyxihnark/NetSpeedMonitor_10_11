@@ -191,6 +191,7 @@ void CloseTaskbarHost();
 HRESULT ShowTaskbarHost();
 HRESULT HideTaskbarHost();
 HRESULT RefreshTaskbarHost();
+HWND TaskbarMenuOwner();
 extern "C" int WINAPI DllRunTaskbarHost(HINSTANCE instance);
 void ForgetCloseQuestion();
 void ShowInfo(HWND owner);

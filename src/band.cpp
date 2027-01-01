@@ -543,9 +543,20 @@ private:
         if (AppSettings().Int(TrafficEnable) != 1) EnableMenuItem(popup, CmdDataTraffic, MF_BYCOMMAND | MF_GRAYED);
         POINT point;
         GetCursorPos(&point);
-        SetForegroundWindow(window);
-        int command = TrackPopupMenu(popup, TPM_RETURNCMD | TPM_RIGHTBUTTON | TPM_NONOTIFY, point.x, point.y, 0, window, nullptr);
-        PostMessageW(window, WM_NULL, 0, 0);
+        HWND owner = host ? TaskbarMenuOwner() : nullptr;
+        if (!owner) owner = window;
+        if (host) {
+            HWND foreground = GetForegroundWindow();
+            DWORD foregroundThread = foreground ? GetWindowThreadProcessId(foreground, nullptr) : 0;
+            DWORD currentThread = GetCurrentThreadId();
+            bool attached = foregroundThread && foregroundThread != currentThread && AttachThreadInput(foregroundThread, currentThread, TRUE);
+            SetForegroundWindow(owner);
+            if (attached) AttachThreadInput(foregroundThread, currentThread, FALSE);
+        } else {
+            SetForegroundWindow(owner);
+        }
+        int command = TrackPopupMenu(popup, TPM_RETURNCMD | TPM_RIGHTBUTTON | TPM_NONOTIFY, point.x, point.y, 0, owner, nullptr);
+        PostMessageW(owner, WM_NULL, 0, 0);
         DestroyMenu(menu);
         if (command) RunCommand(window, command);
     }
