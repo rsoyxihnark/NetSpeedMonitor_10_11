@@ -123,6 +123,14 @@ STDAPI DllUnregisterServer() {
 }
 
 STDAPI DllSetToolbarStatus(int status) {
+    HWND taskbar = FindWindowW(L"Shell_TrayWnd", nullptr);
+    bool newTaskbar = taskbar && FindWindowExW(taskbar, nullptr, L"Windows.UI.Composition.DesktopWindowContentBridge", nullptr);
+    if (newTaskbar) {
+        if (status == 0) return ShowTaskbarHost();
+        if (status == 1) return HideTaskbarHost();
+        if (status == 2) return RefreshTaskbarHost();
+    }
+    if (status == 1) HideTaskbarHost();
     if (status == 0 && ReloadTaskbar()) return S_OK;
     CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
     ITrayDeskBand* tray = nullptr;

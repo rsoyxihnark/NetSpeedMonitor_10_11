@@ -4,3 +4,4 @@ CustomAction	Action
 LaunchToolbar	98	PRODUCTDIR	"[PRODUCTDIR]nsmc.exe"	
 WixUIPrintEula	65	WixUIWixca	PrintEula	
 HideToolbar	98	PRODUCTDIR	"[PRODUCTDIR]nsmc.exe" -h	
+HideToolbarUpgrade	98	PRODUCTDIR	"[PRODUCTDIR]nsmc.exe" -h	

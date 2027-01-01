@@ -4,3 +4,4 @@ File	File
 core_dll_601_x64	Core601	nsm.dll	@SIZE@	@FILEVERSION@	1033	1536	1
 core_exe_601_x64	Core601	nsmc.exe	@SIZE@	@FILEVERSION@	1033	1536	2
 service_exe_x64	Service	nsmsvc.exe	@SIZE@	@FILEVERSION@	1033	1536	3
+host_exe_x64	Core601	nsmbar.exe	@SIZE@	@FILEVERSION@	1033	1536	4

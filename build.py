@@ -256,6 +256,19 @@ def compile_service(version, out):
         shutil.rmtree(work, ignore_errors=True)
 
 
+def compile_host(version, out):
+    work = Path(tempfile.mkdtemp(prefix="nsm-host-"))
+    try:
+        write_version(work, version)
+        flags = ["-std=c++17", "-O2", "-Wall", "-Wextra", "-Werror", "-DUNICODE", "-D_UNICODE", "-DWINVER=0x0A00", "-D_WIN32_WINNT=0x0A00", "-fno-exceptions", "-fno-rtti"]
+        objects = [str(work / "nsmbar.o"), str(work / "resources.o")]
+        run(MINGW + "g++", "-c", *flags, "-o", objects[0], str(SRC / "host" / "nsmbar.cpp"))
+        run(MINGW + "windres", "-c", "65001", "-I", str(work), "-O", "coff", "-o", objects[1], str(SRC / "host" / "nsmbar.rc"))
+        run(MINGW + "g++", "-s", "-mwindows", "-static", "-static-libgcc", "-static-libstdc++", "-o", str(out), *objects)
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+
 def compile_core(version, out):
     work = Path(tempfile.mkdtemp(prefix="nsm-core-"))
     try:
@@ -274,7 +287,7 @@ def compile_core(version, out):
         shutil.rmtree(work, ignore_errors=True)
 
 
-def build(version, core, service):
+def build(version, core, service, host):
     tables = {path.stem: Table.load(path) for path in sorted(TABLES.glob("*.idt"))}
     properties = {row[0]: row[1] for row in tables["Property"].rows}
     numbers = file_version(version)
@@ -301,6 +314,8 @@ def build(version, core, service):
             spec = patches["files"].get(f"{row[1]}/{name}")
             if row[1] == CORE and name == "nsm.dll":
                 source = core
+            if row[1] == CORE and name == "nsmbar.exe":
+                source = host
             if row[1] == SERVICE:
                 source = service
             if spec:
@@ -407,7 +422,9 @@ def main():
     compile_core(version, core)
     service = DIST / "nsmsvc.exe"
     compile_service(version, service)
-    msi = build(version, core, service)
+    host = DIST / "nsmbar.exe"
+    compile_host(version, host)
+    msi = build(version, core, service, host)
     verify(msi, version)
     print(msi.relative_to(ROOT).as_posix())
 

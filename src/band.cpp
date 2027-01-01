@@ -115,7 +115,7 @@ void SetMenuBitmap(HMENU menu, UINT command, UINT icon) {
     SetMenuItemInfoW(menu, command, FALSE, &item);
 }
 
-HFONT CreateBandFont(HDC dc) {
+HFONT CreateBandFont(HDC dc, bool grayscale = false) {
     Settings& settings = AppSettings();
     LOGFONTW font = {};
     GetObjectW(GetStockObject(DEFAULT_GUI_FONT), sizeof(font), &font);
@@ -125,12 +125,13 @@ HFONT CreateBandFont(HDC dc) {
     font.lfWeight = settings.Int(LayoutBold) ? FW_BOLD : FW_NORMAL;
     static const BYTE quality[4] = {DEFAULT_QUALITY, ANTIALIASED_QUALITY, NONANTIALIASED_QUALITY, CLEARTYPE_QUALITY};
     font.lfQuality = quality[settings.Int(LayoutQuality)];
+    if (grayscale && settings.Int(LayoutQuality) != 2) font.lfQuality = ANTIALIASED_QUALITY;
     return CreateFontIndirectW(&font);
 }
 
 class Band : public IDeskBand2, public IObjectWithSite, public IPersistStream, public IInputObject {
 public:
-    Band() { ModuleLock(); }
+    explicit Band(bool hostMode = false) : host(hostMode) { ModuleLock(); }
     virtual ~Band() {
         if (g_band == this) g_band = nullptr;
         if (site) site->Release();
@@ -260,6 +261,11 @@ public:
 
     void Refresh() {
         if (!window) return;
+        if (host) {
+            InvalidateRect(window, nullptr, FALSE);
+            NotifyTaskbarHost();
+            return;
+        }
         SIZE size = Measure();
         if (size.cx != shown.cx || size.cy != shown.cy) {
             shown = size;
@@ -276,8 +282,31 @@ public:
     }
 
     HWND Window() const { return window; }
+    void HostCreate() { CreateHost(); }
+    void HostDestroy() {
+        if (window && IsWindow(window)) DestroyWindow(window);
+        window = nullptr;
+    }
+    SIZE HostMeasure() { return Measure(); }
 
 private:
+    void CreateHost() {
+        WNDCLASSW cls = {};
+        cls.lpfnWndProc = WndProc;
+        cls.hInstance = g_module;
+        cls.hCursor = LoadCursorW(nullptr, IDC_ARROW);
+        cls.lpszClassName = kClass;
+        cls.style = CS_DBLCLKS | CS_HREDRAW | CS_VREDRAW;
+        RegisterClassW(&cls);
+        window = CreateWindowExW(WS_EX_LAYERED | WS_EX_TOOLWINDOW, kClass, L"NetSpeedMonitor", WS_POPUP, 0, 0, 10, 10, nullptr, nullptr, g_module, this);
+        if (!window) return;
+        g_band = this;
+        AppMonitor().Sample();
+        shown = Measure();
+        SetTimer(window, kTimer, 500, nullptr);
+        if (AppSettings().Int(DialogWelcome)) PostMessageW(window, WM_APP_WELCOME, 0, 0);
+    }
+
     void Create(HWND parent) {
         WNDCLASSW cls = {};
         cls.lpfnWndProc = WndProc;
@@ -328,7 +357,7 @@ private:
 
     SIZE Measure() {
         HDC dc = GetDC(window);
-        HFONT font = CreateBandFont(dc);
+        HFONT font = CreateBandFont(dc, host);
         HGDIOBJ old = SelectObject(dc, font);
         Layout layout = Compute(dc);
         SelectObject(dc, old);
@@ -408,6 +437,94 @@ private:
         if (theme) CloseThemeData(theme);
     }
 
+    void PaintLayered() {
+        RECT client;
+        GetClientRect(window, &client);
+        int width = client.right - client.left;
+        int height = client.bottom - client.top;
+        if (width <= 0 || height <= 0) return;
+        HDC screen = GetDC(nullptr);
+        if (!screen) return;
+        HDC dc = CreateCompatibleDC(screen);
+        ReleaseDC(nullptr, screen);
+        if (!dc) return;
+        BITMAPINFO info = {};
+        info.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
+        info.bmiHeader.biWidth = width;
+        info.bmiHeader.biHeight = -height;
+        info.bmiHeader.biPlanes = 1;
+        info.bmiHeader.biBitCount = 32;
+        info.bmiHeader.biCompression = BI_RGB;
+        void* bits = nullptr;
+        HBITMAP bitmap = CreateDIBSection(dc, &info, DIB_RGB_COLORS, &bits, nullptr, 0);
+        if (!bitmap || !bits) {
+            if (bitmap) DeleteObject(bitmap);
+            DeleteDC(dc);
+            return;
+        }
+        HGDIOBJ oldBitmap = SelectObject(dc, bitmap);
+        RECT full = {0, 0, width, height};
+        FillRect(dc, &full, (HBRUSH)GetStockObject(BLACK_BRUSH));
+        Settings& settings = AppSettings();
+        HFONT font = CreateBandFont(dc, true);
+        HGDIOBJ oldFont = SelectObject(dc, font);
+        Layout layout = Compute(dc);
+        int x = 0;
+        int y = 0;
+        if (settings.Int(LayoutPosHor) == 1) x = (width - layout.total.cx) / 2;
+        else if (settings.Int(LayoutPosHor) == 2) x = width - layout.total.cx;
+        if (settings.Int(LayoutPosVer) == 1) y = (height - layout.total.cy) / 2;
+        else if (settings.Int(LayoutPosVer) == 2) y = height - layout.total.cy;
+        int lineHeight = settings.Int(LayoutAlignment) == 1 ? layout.total.cy : (layout.total.cy - settings.Int(LayoutMarginVer)) / 2;
+        SetBkMode(dc, TRANSPARENT);
+        SetTextColor(dc, RGB(255, 255, 255));
+        auto draw = [&](const std::wstring& text, RECT rect, UINT flags) {
+            flags |= DT_SINGLELINE | DT_NOPREFIX | DT_VCENTER;
+            DrawTextExW(dc, (LPWSTR)text.c_str(), -1, &rect, flags, nullptr);
+        };
+        if (settings.Int(LayoutAlignment) == 1) {
+            int left = x;
+            for (int i = 0; i < 2; ++i) {
+                RECT label = {left, y, left + layout.labelSize[i].cx, y + lineHeight};
+                draw(layout.label[i], label, DT_LEFT);
+                left += layout.labelSize[i].cx + layout.gap.cx;
+                RECT value = {left, y, left + layout.valueSize.cx, y + lineHeight};
+                draw(layout.value[i], value, DT_RIGHT);
+                left += layout.valueSize.cx + settings.Int(LayoutMarginHor);
+            }
+        } else {
+            int labelWidth = Larger(layout.labelSize[0].cx, layout.labelSize[1].cx);
+            for (int i = 0; i < 2; ++i) {
+                int top = y + i * (lineHeight + settings.Int(LayoutMarginVer));
+                RECT label = {x, top, x + labelWidth, top + lineHeight};
+                draw(layout.label[i], label, DT_LEFT);
+                RECT value = {x + labelWidth + layout.gap.cx, top, x + layout.total.cx, top + lineHeight};
+                draw(layout.value[i], value, DT_RIGHT);
+            }
+        }
+        SelectObject(dc, oldFont);
+        DeleteObject(font);
+        COLORREF color = (COLORREF)settings.Int(LayoutColor);
+        BYTE red = GetRValue(color), green = GetGValue(color), blue = GetBValue(color);
+        BYTE* pixels = (BYTE*)bits;
+        int count = width * height;
+        for (int i = 0; i < count; ++i) {
+            BYTE r = pixels[i * 4 + 2], g = pixels[i * 4 + 1], b = pixels[i * 4];
+            BYTE alpha = r > g ? (r > b ? r : b) : (g > b ? g : b);
+            pixels[i * 4] = (BYTE)((blue * alpha) / 255);
+            pixels[i * 4 + 1] = (BYTE)((green * alpha) / 255);
+            pixels[i * 4 + 2] = (BYTE)((red * alpha) / 255);
+            pixels[i * 4 + 3] = alpha ? alpha : 1;
+        }
+        BLENDFUNCTION blend = {AC_SRC_OVER, 0, 255, AC_SRC_ALPHA};
+        SIZE size = {width, height};
+        POINT source = {0, 0};
+        UpdateLayeredWindow(window, nullptr, nullptr, &size, dc, &source, 0, &blend, ULW_ALPHA);
+        SelectObject(dc, oldBitmap);
+        DeleteObject(bitmap);
+        DeleteDC(dc);
+    }
+
     void ShowMenu() {
         HMENU menu = LoadUiMenu(129);
         if (!menu) return;
@@ -434,6 +551,10 @@ private:
     }
 
     void Close() {
+        if (host) {
+            CloseTaskbarHost();
+            return;
+        }
         AddRef();
         ITrayDeskBand* tray = nullptr;
         if (SUCCEEDED(CoCreateInstance(CLSID_TrayDeskBand, nullptr, CLSCTX_ALL, IID_ITrayDeskBand, (void**)&tray))) {
@@ -463,10 +584,16 @@ private:
             return 0;
         case WM_ERASEBKGND:
             return 1;
+        case WM_SIZE:
+            if (band && band->host) InvalidateRect(hwnd, nullptr, FALSE);
+            break;
         case WM_PAINT: {
             PAINTSTRUCT paint;
             HDC dc = BeginPaint(hwnd, &paint);
-            if (band) band->Paint(dc);
+            if (band) {
+                if (band->host) band->PaintLayered();
+                else band->Paint(dc);
+            }
             EndPaint(hwnd, &paint);
             return 0;
         }
@@ -516,6 +643,7 @@ private:
     BOOL composited = FALSE;
     SIZE shown = {};
     bool second = true;
+    bool host = false;
 };
 
 class Factory : public IClassFactory {
@@ -586,4 +714,37 @@ void ResetSession() {
 
 void CloseToolbar() {
     if (g_band && g_band->Window()) PostMessageW(g_band->Window(), WM_APP_CLOSE, 0, 0);
+}
+
+namespace {
+Band* g_hostBand = nullptr;
+}
+
+HWND CreateTaskbarBand() {
+    if (g_hostBand) return g_hostBand->Window();
+    Band* band = new Band(true);
+    band->HostCreate();
+    if (!band->Window()) {
+        band->Release();
+        return nullptr;
+    }
+    g_hostBand = band;
+    return band->Window();
+}
+
+void DestroyTaskbarBand() {
+    Band* band = g_hostBand;
+    g_hostBand = nullptr;
+    if (!band) return;
+    band->HostDestroy();
+    band->Release();
+}
+
+HWND TaskbarBandWindow() {
+    return g_hostBand ? g_hostBand->Window() : nullptr;
+}
+
+SIZE MeasureTaskbarBand() {
+    if (!g_hostBand) return SIZE{0, 0};
+    return g_hostBand->HostMeasure();
 }

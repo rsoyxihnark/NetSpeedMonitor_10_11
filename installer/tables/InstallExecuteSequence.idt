@@ -28,3 +28,4 @@ DeleteServices		2000
 InstallServices		5800
 StartServices		5900
 HideToolbar	REMOVE="ALL" AND NOT UPGRADINGPRODUCTCODE	1450
+HideToolbarUpgrade	OLDERVERSIONBEINGUPGRADED	1451

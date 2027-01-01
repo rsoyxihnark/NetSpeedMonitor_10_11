@@ -1,5 +1,13 @@
 # Changelog
 
+## 4.4.0
+
+- NetSpeedMonitor now sits on the new Windows 11 taskbar next to the notification area
+- The toolbar on the new Windows 11 taskbar is transparent and keeps your font, color and layout settings
+- The toolbar on the new Windows 11 taskbar moves with the taskbar, hides with it and comes back when Explorer restarts
+- The toolbar on the new Windows 11 taskbar starts with Windows and stops when you close it or uninstall NetSpeedMonitor
+- Setup and uninstall now close and reopen the toolbar on the new Windows 11 taskbar without leaving old files behind
+
 ## 4.3.1
 
 - Fixed the toolbar Tooltip changing too often to read, it now updates every half second
